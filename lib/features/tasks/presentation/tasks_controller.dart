@@ -73,6 +73,25 @@ class TasksController extends ChangeNotifier {
     }
   }
 
+  /// Rebuilds the local notification queue from pending server tasks.
+  ///
+  /// Called after login and when the task screen opens, so reminders survive
+  /// app restarts and account switches. Failures are best effort: the task
+  /// list still works even when the device is offline.
+  Future<void> rescheduleReminders() async {
+    try {
+      final pending = await _repository.fetchTasks(status: 'pending');
+      await _notifications.cancelAllTaskReminders();
+      for (final task in pending) {
+        await _notifications.scheduleTaskReminder(task);
+      }
+    } on ApiException catch (error) {
+      if (error.isUnauthorized) await _auth.handleExpiredSession();
+    } on NetworkException {
+      // No network: keep the existing queue and retry on the next open.
+    }
+  }
+
   /// Returns the created/updated task, or null when the request failed.
   Future<TaskItem?> saveTask({
     TaskItem? existing,

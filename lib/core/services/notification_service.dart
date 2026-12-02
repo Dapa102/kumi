@@ -17,10 +17,14 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
+  Future<void>? _initializing;
 
-  Future<void> initialize() async {
-    if (_ready) return;
+  Future<void> initialize() {
+    if (_ready) return Future<void>.value();
+    return _initializing ??= _initialize();
+  }
 
+  Future<void> _initialize() async {
     tz_data.initializeTimeZones();
     try {
       final info = await FlutterTimezone.getLocalTimezone();
@@ -38,8 +42,12 @@ class NotificationService {
       ),
     );
 
-    await _plugin.initialize(settings: settings);
-    _ready = true;
+    try {
+      await _plugin.initialize(settings: settings);
+      _ready = true;
+    } finally {
+      _initializing = null;
+    }
   }
 
   Future<bool> requestPermission() async {
@@ -105,5 +113,12 @@ class NotificationService {
   Future<void> cancelTaskReminder(int taskId) async {
     await initialize();
     await _plugin.cancel(id: taskId);
+  }
+
+  /// Removes every pending reminder, e.g. before re-syncing after login or on
+  /// logout so the next user on the device does not see stale notifications.
+  Future<void> cancelAllTaskReminders() async {
+    await initialize();
+    await _plugin.cancelAllPendingNotifications();
   }
 }

@@ -44,8 +44,10 @@ settings = get_settings()
 
 
 def cors_origin_list() -> list[str]:
-    """Parse comma separated origins, `*` means allow all."""
+    """Parse comma separated origins. `*` allows all; empty disables CORS."""
     raw = settings.cors_origins.strip()
-    if raw == "*" or raw == "":
+    if raw == "*":
         return ["*"]
+    if raw == "":
+        return []
     return [origin.strip() for origin in raw.split(",") if origin.strip()]

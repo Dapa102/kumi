@@ -368,8 +368,9 @@ select = ["E", "F", "I", "UP", "B"]
 | Lapisan | Alat | Cakupan target |
 |---|---|---|
 | Unit (backend) | `pytest` | Service: streak, achievement, auth |
-| API (backend) | `pytest` + `TestClient` | Semua endpoint dengan DB SQLite in-memory |
+| API (backend) | `pytest` + `TestClient` | Semua endpoint REST dan GraphQL dengan DB SQLite in-memory |
 | Widget (Flutter) | `flutter_test` | Widget kunci: TaskCard, validasi form |
+| Repository (Flutter) | `flutter_test` + `MockClient` | Pemetaan GraphQL/REST dan error |
 | Manual | Checklist PRD | Alur end-to-end di perangkat |
 
 ### 5.2 Setup pytest
@@ -563,8 +564,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
-      - run: ruff check .
+      - run: ruff check --no-cache .
+      - run: ruff format --check --no-cache .
       - run: pytest -q
 
   flutter:
@@ -574,10 +578,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kumi-api:ci ./backend
 ```
 
 Aturan: PR tidak boleh di-merge bila CI merah.

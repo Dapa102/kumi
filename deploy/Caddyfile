@@ -1,0 +1,6 @@
+{$API_DOMAIN} {
+    encode gzip
+
+    # REST and GraphQL share the same FastAPI container.
+    reverse_proxy api:8000
+}

@@ -38,7 +38,7 @@
 
 Kumi adalah aplikasi *daily companion* berbasis mobile yang membantu mahasiswa dan pekerja muda merencanakan serta menyelesaikan aktivitas harian. Berbeda dari aplikasi to-do list konvensional yang berpusat pada daftar kewajiban, Kumi menghadirkan maskot rubah interaktif yang memberi dialog kontekstual, merayakan penyelesaian tugas, dan menampilkan kemajuan melalui streak serta badge.
 
-Produk ini dikembangkan sebagai proyek mata kuliah Pemrograman Mobile dengan arsitektur client-server: Flutter sebagai klien, FastAPI sebagai REST API, MariaDB sebagai basis data, dan deployment pada VPS publik di balik Nginx dengan HTTPS. MVP berfokus pada enam kemampuan inti: autentikasi Google, manajemen tugas berbasis waktu, profil pengguna, notifikasi lokal, gamifikasi streak dan milestone, serta micro-interaction maskot.
+Produk ini dikembangkan sebagai proyek mata kuliah Pemrograman Mobile dengan arsitektur client-server: Flutter sebagai klien, FastAPI sebagai API hibrida (GraphQL utama + REST fallback), MariaDB sebagai basis data, dan deployment pada VPS publik di balik Caddy dengan HTTPS otomatis. MVP berfokus pada enam kemampuan inti: autentikasi Google, manajemen tugas berbasis waktu, profil pengguna, notifikasi lokal, gamifikasi streak dan milestone, serta micro-interaction maskot.
 
 Dari sisi bisnis, Kumi tidak berupaya bersaing sebagai aplikasi produktivitas serba lengkap. Nilai utamanya adalah **mengurangi gesekan emosional** dalam mengelola tugas harian: masuk dengan satu ketukan, melihat prioritas hari ini dalam beberapa detik, diingatkan sebelum tenggat, dan mendapat apresiasi ketika tugas selesai. Keberhasilan MVP diukur melalui aktivasi, retensi awal, jumlah tugas yang diselesaikan, keterlibatan maskot, keandalan layanan, dan kelulusan kriteria penerimaan produk.
 
@@ -339,7 +339,7 @@ flowchart LR
 
 | Kategori | Deskripsi | Skala |
 |---|---|---|
-| Infrastruktur | Satu VPS kecil untuk API, MariaDB, dan Nginx | Rendah |
+| Infrastruktur | Satu VPS kecil untuk API, MariaDB, dan Caddy | Rendah |
 | Domain | Satu domain atau subdomain untuk API | Rendah |
 | TLS | Let’s Encrypt | Gratis |
 | Identitas | Google Identity | Gratis untuk skala MVP |
@@ -430,7 +430,7 @@ Skala: Likelihood (L) dan Impact (I) 1–5; Skor = L × I. Tingkat: **Tinggi** �
 | M2 — Backend MVP | REST API, model data, seed, automated test | 12 endpoint fungsional berjalan; `pytest` lulus | Selesai (kode) | Oktober 2026 |
 | M3 — Flutter MVP | Layar, state, repository, notifikasi | `flutter analyze` bersih; widget test lulus | Selesai (kode) | Oktober 2026 |
 | M4 — Integrasi dan QA perangkat | Login Google nyata, MariaDB, notifikasi, UAT | Seluruh kriteria P0 lulus di perangkat fisik | Berjalan | Sebelum deployment |
-| M5 — Deployment produksi | VPS, Nginx, HTTPS, backup | `/health` publik sehat; aplikasi terpasang dapat mengakses API | Belum dimulai | Sebelum demo |
+| M5 — Deployment produksi | VPS, Caddy, HTTPS, backup | `/health` publik sehat; aplikasi terpasang dapat mengakses API | Belum dimulai | Sebelum demo |
 | M6 — UAT dan demo | Skenario demo, data uji, presentasi | Demo end-to-end berhasil tanpa intervensi manual | Belum dimulai | Akhir semester |
 | M7 — Handover | README, panduan operasi, arsip | Tim lain dapat menjalankan dari nol | Belum dimulai | Akhir semester |
 

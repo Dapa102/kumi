@@ -8,12 +8,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from strawberry.fastapi import GraphQLRouter
 
 from app.config import cors_origin_list, settings
 from app.database import Base, SessionLocal, engine
+from app.graphql.context import get_context
+from app.graphql.schema import schema as graphql_schema
 from app.routers import achievements, auth, kumi, tasks, user
 from app.schemas import HealthOut
 from app.seed import seed
+from app.services.errors import ServiceError
 
 
 @asynccontextmanager
@@ -45,6 +49,24 @@ app.include_router(user.router)
 app.include_router(tasks.router)
 app.include_router(kumi.router)
 app.include_router(achievements.router)
+
+graphql_router = GraphQLRouter(
+    graphql_schema,
+    context_getter=get_context,
+    graphql_ide="graphiql" if settings.debug else None,
+)
+app.include_router(graphql_router, prefix="/graphql")
+
+
+@app.exception_handler(ServiceError)
+async def service_exception_handler(request: Request, exc: ServiceError) -> JSONResponse:
+    detail: dict[str, object] = {"code": exc.code, "message": exc.message}
+    if exc.fields:
+        detail["fields"] = exc.fields
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": detail},
+    )
 
 
 @app.exception_handler(RequestValidationError)

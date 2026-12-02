@@ -26,11 +26,39 @@ class AuthRepository {
       throw const NetworkException('ID Token Google tidak tersedia.');
     }
 
-    final response = await _api.post(
-      '/api/v1/auth/google',
-      body: {'id_token': idToken},
-    );
-    final result = AuthResult.fromJson(response as Map<String, dynamic>);
+    final AuthResult result;
+    if (AppConfig.useGraphQl) {
+      final data = await _api.graphql(
+        '''
+        mutation LoginWithGoogle(\$idToken: String!) {
+          loginWithGoogle(idToken: \$idToken) {
+            accessToken
+            tokenType
+            expiresIn
+            isNewUser
+            user {
+              id
+              email
+              name
+              pictureUrl
+              currentStreak
+              createdAt
+            }
+          }
+        }
+        ''',
+        variables: {'idToken': idToken},
+      );
+      result = AuthResult.fromJson(
+        _snake(data['loginWithGoogle'] as Map<String, dynamic>),
+      );
+    } else {
+      final response = await _api.post(
+        '/api/v1/auth/google',
+        body: {'id_token': idToken},
+      );
+      result = AuthResult.fromJson(response as Map<String, dynamic>);
+    }
 
     await _storage.saveToken(result.accessToken);
     await _storage.saveUserName(result.user.name);
@@ -56,5 +84,21 @@ class AuthRepository {
   Future<void> clearSession() async {
     await _storage.clear();
     _api.setToken(null);
+  }
+
+  Map<String, dynamic> _snake(Map<String, dynamic> json) {
+    return json.map((key, value) {
+      final snakeKey = key.replaceAllMapped(
+        RegExp(r'[A-Z]'),
+        (match) => '_${match[0]!.toLowerCase()}',
+      );
+      return MapEntry(snakeKey, _snakeValue(value));
+    });
+  }
+
+  dynamic _snakeValue(dynamic value) {
+    if (value is Map<String, dynamic>) return _snake(value);
+    if (value is List) return value.map(_snakeValue).toList();
+    return value;
   }
 }

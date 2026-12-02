@@ -1,11 +1,17 @@
-# Kumi — API Contract & Specification
+# Kumi — API Contract & Specification (REST)
 
-**Versi:** 1.0
+**Versi:** 1.1
 **Base URL (produksi):** `https://api.example.com`
 **Base URL (lokal):** `http://127.0.0.1:8000`
-**Prefix:** `/api/v1`
+**Prefix REST:** `/api/v1`
+**GraphQL:** `POST /graphql` — lihat [`docs/09-graphql.md`](09-graphql.md)
 **Format:** JSON (`Content-Type: application/json`)
 **Autentikasi:** Bearer JWT pada header `Authorization`
+
+> Dokumen ini mendeskripsikan REST API yang tetap didukung sebagai fallback dan
+> integrasi. Aplikasi Flutter memakai GraphQL secara default (`USE_GRAPHQL=true`).
+> Kedua transport memakai service layer, JWT, timezone, dan kode error yang sama.
+
 
 ---
 
@@ -24,7 +30,7 @@
 
 ### 1.2 Format error
 
-Semua error memakai bentuk yang sama:
+Semua error REST memakai bentuk yang sama:
 
 ```json
 {
@@ -41,6 +47,10 @@ Semua error memakai bentuk yang sama:
 - `detail.code` — kode mesin, stabil, dapat dipakai klien untuk percabangan.
 - `detail.message` — pesan untuk manusia (Bahasa Indonesia).
 - `detail.fields` — opsional, peta nama field ke pesan (hanya untuk validasi).
+
+GraphQL memakai kode yang sama tetapi dibungkus di `errors[]` dengan
+`extensions.code` dan `extensions.fields`. Klien Flutter menerjemahkan keduanya
+menjadi `ApiException` yang sama.
 
 ### 1.3 Tabel kode error
 
@@ -90,6 +100,7 @@ Semua resource di-scope per pengguna. Backend mengambil `user_id` dari klaim `su
 
 | # | Method | Path | Auth | Deskripsi |
 |---|---|---|---|---|
+| 0 | POST | `/graphql` | Kondisional | GraphQL API utama (lihat `docs/09-graphql.md`) |
 | 1 | POST | `/api/v1/auth/google` | No | Tukar ID Token Google dengan JWT lokal |
 | 2 | GET | `/api/v1/user/profile` | Yes | Ambil profil + statistik |
 | 3 | PUT | `/api/v1/user/profile` | Yes | Ubah nama tampilan |
@@ -114,7 +125,7 @@ Menukar ID Token Google dengan JWT lokal. Membuat pengguna baru bila belum ada.
 | Item | Nilai |
 |---|---|
 | **Auth Required** | No |
-| **Rate limit** | 10 permintaan/menit per IP (Nginx) |
+| **Rate limit** | Belum dikonfigurasi pada Caddy (kandidat hardening berikutnya) |
 
 **Request header**
 
@@ -724,6 +735,8 @@ class TaskComplete(BaseModel):
 
 | Kebutuhan | Implementasi |
 |---|---|
+| Transport utama | GraphQL `/graphql` (`USE_GRAPHQL=true`) |
+| Transport fallback | REST `/api/v1/**` (`USE_GRAPHQL=false`) |
 | Menyimpan JWT | `flutter_secure_storage` |
 | Menambahkan header | Interceptor `Authorization: Bearer <token>` dan `X-Timezone-Offset` (dari offset zona waktu perangkat) |
 | Menangani 401 | Hapus token, arahkan ke Login, tampilkan pesan sesi berakhir |
@@ -745,6 +758,20 @@ class TaskComplete(BaseModel):
 ---
 
 ## 6. Contoh Alur End-to-End
+
+Alur GraphQL (dipakai Flutter secara default):
+
+```
+1. mutation loginWithGoogle(idToken)       → AuthPayload {accessToken, user}
+2. query      me                           → profil + stats
+3. query      home(date)                   → profil + tugas + badge + dialog
+4. mutation   createTask(input)            → Task
+5. mutation   toggleTaskComplete(id)       → Task + gamification
+6. query      kumiDialog(context: TASK_DONE) → Dialog
+7. mutation   deleteTask(id)               → DeleteTaskPayload
+```
+
+Alur REST fallback (`USE_GRAPHQL=false`):
 
 ```
 1. POST /api/v1/auth/google        → 200 {access_token, user}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Kumi the fox, idle">
+  <title>Kumi — idle</title>
+  <desc>Fox head mascot matching lib/shared/widgets/kumi_mascot.dart (_FoxPainter).</desc>
+  <path d="M81.92 174.08 L143.36 51.2 L215.04 153.6 Z" fill="#E07A3F"/>
+  <path d="M430.08 174.08 L368.64 51.2 L296.96 153.6 Z" fill="#E07A3F"/>
+  <path d="M256 471.04 C81.92 378.88 61.44 235.52 112.64 153.6 C163.84 92.16 348.16 92.16 399.36 153.6 C450.56 235.52 430.08 378.88 256 471.04 Z" fill="#E07A3F"/>
+  <path d="M256 471.04 C174.08 409.6 153.6 317.44 184.32 286.72 C215.04 256 296.96 256 327.68 286.72 C358.4 317.44 337.92 409.6 256 471.04 Z" fill="#FFF3E6"/>
+  <circle cx="194.56" cy="235.52" r="17.92" fill="#2F4858"/>
+  <circle cx="317.44" cy="235.52" r="17.92" fill="#2F4858"/>
+  <path d="M235.52 348.16 L276.48 348.16 L256 373.76 Z" fill="#B85E2A"/>
+  <circle cx="153.6" cy="296.96" r="25.6" fill="#C7524A" opacity="0.22"/>
+  <circle cx="358.4" cy="296.96" r="25.6" fill="#C7524A" opacity="0.22"/>
+</svg>

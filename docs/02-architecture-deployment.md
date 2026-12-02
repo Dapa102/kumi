@@ -1,18 +1,25 @@
 # Kumi — Arsitektur Sistem & Panduan Deployment
 
-**Versi:** 1.0
-**Bergantung pada:** `docs/01-brd-prd.md`
-**Stack:** Flutter · FastAPI · MariaDB · Docker Compose · Nginx · Let's Encrypt
+**Versi:** 2.0
+**Bergantung pada:** `docs/BRD.md`, `docs/PRD.md`
+**Stack:** Flutter (Android) · FastAPI · GraphQL (Strawberry) · MariaDB · Docker Compose · Caddy
 
 ---
 
 ## 1. Prinsip Arsitektur
 
-1. **Client-server dengan batas yang jelas.** Flutter hanya berbicara dengan REST API. Tidak ada akses langsung ke basis data dari klien.
-2. **Backend stateless.** Semua state sesi disimpan di klien sebagai JWT. API dapat di-restart tanpa kehilangan sesi.
-3. **Satu pintu masuk.** Hanya Nginx yang terbuka ke publik (port 80/443). Container API dan MariaDB berada di jaringan internal Docker.
-4. **Konfigurasi lewat environment.** Tidak ada secret di dalam image atau repositori.
-5. **MVP sesederhana mungkin.** Tidak ada message broker, cache layer, atau orkestrator cluster. Satu VPS, dua container inti.
+1. **Client-server dengan batas yang jelas.** Flutter hanya berbicara dengan API.
+   Tidak ada akses langsung ke basis data dari klien.
+2. **Hybrid GraphQL + REST.** GraphQL di `/graphql` adalah API utama aplikasi.
+   REST di `/api/v1/**` tetap tersedia sebagai fallback, integrasi, dan dokumentasi
+   OpenAPI. Keduanya memakai *service layer* yang sama.
+3. **Backend stateless.** State sesi disimpan di klien sebagai JWT. API dapat
+   di-restart tanpa kehilangan sesi.
+4. **Satu pintu masuk.** Hanya Caddy yang terbuka ke publik (port 80/443).
+   Container API dan MariaDB berada di jaringan Docker internal.
+5. **Konfigurasi lewat environment.** Tidak ada secret di dalam image atau repositori.
+6. **MVP sesederhana mungkin.** Tidak ada message broker, cache layer, atau
+   orkestrator cluster. Satu VPS, tiga container (Caddy, API, DB).
 
 ---
 
@@ -22,40 +29,42 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                        Perangkat Pengguna                     │
+│                     Perangkat Android                         │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │  Flutter App (Android / iOS)                           │  │
+│  │  Flutter App                                           │  │
 │  │  ├─ UI (Home, Tasks, Profile)                          │  │
-│  │  ├─ State & Repository                                │  │
-│  │  ├─ Secure Storage (JWT)                              │  │
+│  │  ├─ Provider + Repository                              │  │
+│  │  ├─ ApiClient (GraphQL utama, REST fallback)           │  │
+│  │  ├─ Secure Storage (JWT)                               │  │
 │  │  └─ Local Notifications (dijadwalkan di perangkat)     │  │
 │  └────────────────────────────────────────────────────────┘  │
 └───────────────────────────┬──────────────────────────────────┘
-                            │ HTTPS  (443)
-                            │ JSON / REST  ·  Authorization: Bearer <JWT>
+                            │ HTTPS (443)
+                            │ GraphQL / REST · Authorization: Bearer <JWT>
                             ▼
 ┌──────────────────────────────────────────────────────────────┐
-│                        VPS Publik                             │
+│                         VPS Publik                            │
 │                                                              │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │  Nginx (host)                                          │  │
-│  │  ├─ TLS termination (Let's Encrypt)                    │  │
-│  │  ├─ 80 → 301 redirect ke 443                           │  │
-│  │  └─ reverse proxy /api/* → api:8000                    │  │
+│  │  Container: caddy                                      │  │
+│  │  ├─ TLS otomatis (Let's Encrypt)                       │  │
+│  │  ├─ 80 → redirect ke 443                               │  │
+│  │  └─ reverse proxy → api:8000                           │  │
 │  └───────────────────────────┬────────────────────────────┘  │
-│                              │ docker network (internal)     │
+│                              │ jaringan Docker internal      │
 │                              ▼                               │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │  Container: api  (FastAPI + Uvicorn)                   │  │
-│  │  ├─ routers/  auth · user · tasks · kumi               │  │
-│  │  ├─ services/ google verify · jwt · streak · badge     │  │
-│  │  ├─ models/   SQLAlchemy                               │  │
-│  │  └─ schemas/  Pydantic                                 │  │
+│  │  Container: api (FastAPI + Uvicorn)                    │  │
+│  │  ├─ graphql/   schema · context · types                │  │
+│  │  ├─ routers/   auth · user · tasks · kumi · achievements│ │
+│  │  ├─ services/  use-case yang dipakai REST & GraphQL    │  │
+│  │  ├─ models/    SQLAlchemy                              │  │
+│  │  └─ schemas/   Pydantic                                │  │
 │  └───────────────────────────┬────────────────────────────┘  │
-│                              │ mysql://  (3306, internal)    │
+│                              │ mysql:// (3306, internal)     │
 │                              ▼                               │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │  Container: db  (MariaDB 11)                           │  │
+│  │  Container: db (MariaDB 11)                            │  │
 │  │  └─ volume: mariadb_data (persisten)                   │  │
 │  └────────────────────────────────────────────────────────┘  │
 │                                                              │
@@ -67,33 +76,87 @@
 
 ### 2.2 Alur komunikasi
 
-1. **Flutter → Nginx.** Aplikasi mengirim permintaan HTTPS ke `https://api.<domain>/api/v1/...`. Nginx mengakhiri TLS.
-2. **Nginx → FastAPI.** Nginx meneruskan permintaan ke container `api` melalui jaringan Docker internal (`api:8000`). Header `Host`, `X-Real-IP`, dan `X-Forwarded-Proto` diteruskan.
-3. **FastAPI → MariaDB.** FastAPI memakai SQLAlchemy dengan driver PyMySQL ke `db:3306`. Kredensial berasal dari environment.
-4. **FastAPI → Google.** Hanya pada endpoint auth: ID Token diverifikasi ke endpoint sertifikat publik Google (`google-auth` memvalidasi signature, `aud`, `iss`, dan `exp`).
-5. **Respons kembali** melalui jalur yang sama sebagai JSON.
+1. **Flutter → Caddy.** Aplikasi mengirim HTTPS ke `https://api.<domain>/graphql`
+   atau `/api/v1/...`. Caddy mengakhiri TLS.
+2. **Caddy → FastAPI.** Caddy meneruskan request ke container `api` melalui
+   jaringan Docker internal (`api:8000`).
+3. **FastAPI → MariaDB.** SQLAlchemy + PyMySQL ke `db:3306`. Kredensial berasal
+   dari environment.
+4. **FastAPI → Google.** Hanya pada login: ID Token diverifikasi memakai
+   `google-auth` (signature, `aud`, `iss`, `exp`).
+5. **Respons kembali** melalui jalur yang sama sebagai JSON GraphQL atau REST.
 
 ### 2.3 Komponen & tanggung jawab
 
 | Komponen | Tanggung jawab | Tidak bertanggung jawab atas |
 |---|---|---|
 | Flutter app | UI, state, penyimpanan JWT, penjadwalan notifikasi lokal | Otorisasi, perhitungan streak |
-| Nginx | TLS, routing, kompresi, rate limit dasar | Logika bisnis |
-| FastAPI | Autentikasi, otorisasi, validasi, logika bisnis, akses data | Rendering UI, penjadwalan notifikasi |
+| Caddy | TLS otomatis, routing, kompresi, HTTP→HTTPS | Logika bisnis |
+| FastAPI | Autentikasi, otorisasi, validasi, GraphQL/REST, akses data | Rendering UI, penjadwalan notifikasi |
+| Service layer | Aturan bisnis bersama untuk REST dan GraphQL | Detail transport HTTP |
 | MariaDB | Persistensi relasional, constraint, indeks | Logika aplikasi |
 | Google Identity | Penerbitan identitas | Otorisasi resource Kumi |
 
 ---
 
-## 3. Alur Autentikasi Google Sign-In
+## 3. Strategi API Hybrid
 
-### 3.1 Alur ringkas
+### 3.1 Pembagian transport
+
+| Transport | Path | Peran |
+|---|---|---|
+| GraphQL | `POST /graphql` | API utama Flutter |
+| REST | `/api/v1/**` | Fallback, integrasi, dokumentasi OpenAPI |
+| Health | `GET /health` | Docker healthcheck, Caddy, monitoring |
+
+GraphQL menyediakan query `home` yang menggabungkan profil, tugas, achievement,
+dan dialog dalam satu round-trip. REST tetap dipertahankan agar klien lama dan
+pengujian end-to-end tidak rusak.
+
+### 3.2 Satu service layer
 
 ```
-Flutter dapat ID Token → Kirim ke FastAPI → FastAPI verifikasi ke Google Server → FastAPI kembalikan JWT lokal
+GraphQL resolver ─┐
+                  ├──> app/services/*.py ──> SQLAlchemy ──> MariaDB
+REST router ──────┘
 ```
 
-### 3.2 Sequence diagram
+Contoh: `app/services/tasks.py` menangani validasi tenggat, kepemilikan tugas,
+streak, dan achievement. Router `app/routers/tasks.py` dan resolver GraphQL hanya
+menerjemahkan input/output.
+
+### 3.3 Kontrak bersama
+
+- JWT yang sama di header `Authorization: Bearer <token>`.
+- `X-Timezone-Offset` yang sama untuk batas hari lokal dan streak.
+- Kode error domain yang sama (`UNAUTHORIZED`, `TOKEN_EXPIRED`,
+  `VALIDATION_ERROR`, `NOT_FOUND`, dst.).
+- REST membungkus error dalam `{"detail": {...}}`; GraphQL memakai
+  `errors[].extensions.code` dan `extensions.fields`.
+- Timestamp selalu UTC dengan sufiks `Z`.
+
+Detail operasi GraphQL ada di [`docs/09-graphql.md`](09-graphql.md).
+
+### 3.4 Batasan GraphQL
+
+- `QueryDepthLimiter(max_depth=12)` menolak query terlalu dalam.
+- Semua field terproteksi memerlukan JWT; tidak ada akses lintas pengguna.
+- GraphiQL/introspeksi hanya aktif saat `DEBUG=true`.
+- GraphQL tidak menambah jalur data baru: resolver memakai service yang sama
+  dengan REST dan tetap memfilter `user_id`.
+
+---
+
+## 4. Alur Autentikasi Google Sign-In
+
+### 4.1 Alur ringkas
+
+```
+Flutter dapat ID Token → kirim ke FastAPI (GraphQL/REST)
+→ FastAPI verifikasi ke Google → FastAPI kembalikan JWT lokal
+```
+
+### 4.2 Sequence diagram
 
 ```
 Flutter                 Google Identity           FastAPI                  MariaDB
@@ -103,7 +166,7 @@ Flutter                 Google Identity           FastAPI                  Maria
    │ 2. ID Token (JWT)        │                      │                       │
    │<─────────────────────────┤                      │                       │
    │                          │                      │                       │
-   │ 3. POST /api/v1/auth/google {id_token}          │                       │
+   │ 3. GraphQL loginWithGoogle(idToken)             │                       │
    ├────────────────────────────────────────────────>│                       │
    │                          │ 4. Verifikasi token  │                       │
    │                          │<─────────────────────┤                       │
@@ -114,18 +177,19 @@ Flutter                 Google Identity           FastAPI                  Maria
    │                          │                      │ 7. user record        │
    │                          │                      │<──────────────────────┤
    │                          │                      │ 8. Terbitkan JWT lokal │
-   │ 9. 200 {access_token, user}                     │                       │
+   │ 9. AuthPayload {accessToken, user}              │                       │
    │<────────────────────────────────────────────────┤                       │
    │ 10. Simpan JWT di secure storage                │                       │
    │                                                  │                       │
-   │ 11. GET /api/v1/tasks  Authorization: Bearer …   │                       │
+   │ 11. GraphQL query me / tasks                     │                       │
+   │     Authorization: Bearer …                      │                       │
    ├────────────────────────────────────────────────>│ 12. Validasi JWT      │
    │                                                  ├──────────────────────>│
-   │ 13. 200 [tasks]                                  │                       │
+   │ 13. data profil/tugas                            │                       │
    │<────────────────────────────────────────────────┤                       │
 ```
 
-### 3.3 Aturan verifikasi
+### 4.3 Aturan verifikasi
 
 | Pemeriksaan | Aturan |
 |---|---|
@@ -135,58 +199,66 @@ Flutter                 Google Identity           FastAPI                  Maria
 | `exp` | Belum kedaluwarsa |
 | `email_verified` | Harus `true` |
 
-### 3.4 Token lokal
+### 4.4 Token lokal
 
 - Algoritma: HS256 dengan `JWT_SECRET`.
 - Klaim: `sub` (user id), `iat`, `exp`.
 - Umur: 7 hari (MVP). Tidak ada refresh token; sesi berakhir memaksa login ulang.
 - Transport: header `Authorization: Bearer <token>`.
 
-### 3.5 Konfigurasi Google Cloud Console
+### 4.5 Konfigurasi Google Cloud Console
 
 1. Buat project di Google Cloud Console.
 2. Aktifkan **Google Identity** / OAuth consent screen (External, mode testing).
-3. Buat **OAuth 2.0 Client ID** tipe **Android** dan/atau **iOS** sesuai target. Untuk Android, daftarkan package name (`com.example.kumi`) dan SHA-1 fingerprint debug/release.
-4. Buat juga **Web application** client ID untuk dipakai sebagai `serverClientId` pada `google_sign_in` (diperlukan agar ID Token berisi audience yang dapat diverifikasi backend).
-5. Salin client ID Web ke `GOOGLE_CLIENT_ID` di `.env` backend dan ke konfigurasi Flutter.
+3. Buat **OAuth 2.0 Client ID** tipe **Android**: daftarkan package name
+   (`com.example.kumi`) dan SHA-1 fingerprint debug/release.
+4. Buat **Web application** client ID untuk `serverClientId` pada `google_sign_in`,
+   agar ID Token berisi audience yang dapat diverifikasi backend.
+5. Salin client ID Web ke `GOOGLE_CLIENT_ID` di environment backend dan
+   `--dart-define=GOOGLE_CLIENT_ID=...` saat build Flutter.
 
 ---
 
-## 4. Struktur Repositori
+## 5. Struktur Repositori
 
 ```
 kumi/
 ├── lib/                     # aplikasi Flutter
-│   ├── core/                # config, http client, storage, theme
+│   ├── core/                # config, api client, storage, theme, notifications
 │   ├── features/            # auth, home, tasks, profile
 │   └── main.dart
 ├── test/                    # widget/unit test Flutter
 ├── backend/
 │   ├── app/
-│   │   ├── main.py
+│   │   ├── main.py          # REST + GraphQL router + error handler
 │   │   ├── config.py
 │   │   ├── database.py
 │   │   ├── deps.py
+│   │   ├── graphql/         # schema, context, types
 │   │   ├── models/
 │   │   ├── schemas/
 │   │   ├── routers/
-│   │   └── services/
+│   │   └── services/        # logika bisnis bersama
 │   ├── tests/
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── .env.example
 ├── deploy/
-│   ├── docker-compose.yml
-│   └── nginx/kumi.conf
+│   ├── docker-compose.yml       # produksi: db + api + caddy
+│   ├── docker-compose.dev.yml   # development: db + api (hot reload)
+│   ├── Caddyfile
+│   └── .env.example
+├── .github/workflows/ci.yml
+├── Makefile
 ├── docs/
 └── README.md
 ```
 
 ---
 
-## 5. Konfigurasi Docker
+## 6. Konfigurasi Docker
 
-### 5.1 `backend/Dockerfile`
+### 6.1 `backend/Dockerfile`
 
 ```dockerfile
 FROM python:3.12-slim
@@ -213,21 +285,20 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
 ```
 
-Catatan: `--proxy-headers` diperlukan agar FastAPI membaca `X-Forwarded-Proto` dari Nginx (skema URL pada dokumentasi OpenAPI).
+`--proxy-headers` diperlukan agar FastAPI membaca `X-Forwarded-Proto` dari Caddy.
 
-### 5.2 `deploy/docker-compose.yml`
+### 6.2 `deploy/docker-compose.yml` (produksi)
 
 ```yaml
 services:
   db:
     image: mariadb:11.4
-    container_name: kumi-db
     restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
-      MARIADB_DATABASE: ${MARIADB_DATABASE}
-      MARIADB_USER: ${MARIADB_USER}
-      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?wajib}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:?wajib}
+      MARIADB_USER: ${MARIADB_USER:?wajib}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?wajib}
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:
@@ -235,13 +306,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks:
-      - kumi-net
+    networks: [kumi-net]
 
   api:
     build:
       context: ../backend
-    container_name: kumi-api
     restart: unless-stopped
     depends_on:
       db:
@@ -249,20 +318,38 @@ services:
     environment:
       DEBUG: ${DEBUG:-false}
       DATABASE_URL: mysql+pymysql://${MARIADB_USER}:${MARIADB_PASSWORD}@db:3306/${MARIADB_DATABASE}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi}
+      JWT_SECRET: ${JWT_SECRET:?wajib}
       JWT_EXPIRE_DAYS: ${JWT_EXPIRE_DAYS:-7}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       AUTO_SEED: ${AUTO_SEED:-true}
       DEFAULT_TZ_OFFSET_MINUTES: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
       TZ: ${TZ:-Asia/Jakarta}
+    expose: ["8000"]
+    networks: [kumi-net]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?wajib, mis. api.example.com}
     ports:
-      - "127.0.0.1:8000:8000"
-    networks:
-      - kumi-net
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [kumi-net]
 
 volumes:
   mariadb_data:
+  caddy_data:
+  caddy_config:
 
 networks:
   kumi-net:
@@ -271,82 +358,103 @@ networks:
 
 **Catatan penting:**
 
-- Port API di-bind ke `127.0.0.1` saja. Nginx di host yang meneruskan lalu lintas. Container tidak terekspos langsung ke internet.
-- MariaDB tidak mempublikasikan port ke host sama sekali.
+- Hanya Caddy yang mempublikasikan port ke host. API memakai `expose`, bukan `ports`.
+- MariaDB tidak mempublikasikan port sama sekali.
 - `depends_on` dengan `condition: service_healthy` mencegah API start sebelum DB siap.
+- Volume `caddy_data` menyimpan sertifikat agar tidak diterbitkan ulang setiap rebuild.
 
-### 5.3 Environment variables
+### 6.3 `deploy/Caddyfile`
+
+```caddyfile
+{$API_DOMAIN} {
+    encode gzip
+    reverse_proxy api:8000
+}
+```
+
+Caddy otomatis menerbitkan dan memperbarui sertifikat Let's Encrypt untuk domain
+yang diarahkan ke server.
+
+> `deploy/nginx/kumi.conf` dipertahankan sebagai konfigurasi alternatif manual
+> (mis. bila host sudah memakai Nginx). Stack utama di `deploy/docker-compose.yml`
+> memakai Caddy dan tidak membaca direktori tersebut.
+
+### 6.4 Development stack
+
+`deploy/docker-compose.dev.yml` menjalankan MariaDB + API dengan:
+
+- port API `8000:8000` terbuka untuk emulator/perangkat lokal,
+- volume `../backend/app:/app/app` dan `uvicorn --reload`,
+- `DEBUG=true`, `AUTO_SEED=true`.
+
+```bash
+docker compose -f deploy/docker-compose.dev.yml up -d --build
+```
+
+### 6.5 Environment variables
 
 File `deploy/.env` (tidak di-commit):
 
 | Variabel | Wajib | Contoh | Keterangan |
 |---|---|---|---|
-| `MARIADB_ROOT_PASSWORD` | Ya | `ubah-ini` | Hanya untuk administrasi container |
+| `MARIADB_ROOT_PASSWORD` | Ya | `ubah-ini` | Administrasi container |
 | `MARIADB_DATABASE` | Ya | `kumi` | Nama basis data |
 | `MARIADB_USER` | Ya | `kumi_app` | User aplikasi (bukan root) |
 | `MARIADB_PASSWORD` | Ya | `ubah-ini` | Kata sandi user aplikasi |
-| `JWT_SECRET` | Ya | 64 karakter acak | `openssl rand -hex 32`; minimal 32 karakter atau API menolak start |
+| `JWT_SECRET` | Ya | 64 karakter acak | `openssl rand -hex 32`; minimal 32 karakter |
 | `JWT_EXPIRE_DAYS` | Tidak | `7` | Umur token |
 | `GOOGLE_CLIENT_ID` | Ya | `123-abc.apps.googleusercontent.com` | Audience yang divalidasi |
-| `CORS_ORIGINS` | Tidak | `http://localhost:8080` | Daftar origin eksplisit untuk Flutter Web; lihat §6.3 |
+| `API_DOMAIN` | Ya | `api.example.com` | Domain untuk Caddy + HTTPS otomatis |
+| `CORS_ORIGINS` | Tidak | kosong | Android tidak mengirim Origin; isi hanya bila butuh Flutter Web |
 | `AUTO_SEED` | Tidak | `true` | Seed achievement/dialog saat startup |
-| `DEFAULT_TZ_OFFSET_MINUTES` | Tidak | `420` | Fallback offset bila klien tidak mengirim `X-Timezone-Offset` |
+| `DEFAULT_TZ_OFFSET_MINUTES` | Tidak | `420` | Fallback bila klien tidak mengirim `X-Timezone-Offset` |
 | `TZ` | Tidak | `Asia/Jakarta` | Zona waktu log |
 
-Contoh `deploy/.env.example`:
-
-```dotenv
-MARIADB_ROOT_PASSWORD=change-me-root
-MARIADB_DATABASE=kumi
-MARIADB_USER=kumi_app
-MARIADB_PASSWORD=change-me-app-password
-JWT_SECRET=change-me-change-me-change-me-change-me
-JWT_EXPIRE_DAYS=7
-GOOGLE_CLIENT_ID=000000000000-xxxxxxxx.apps.googleusercontent.com
-CORS_ORIGINS=http://localhost:8080
-TZ=Asia/Jakarta
-DEBUG=false
-```
-
-### 5.4 Perintah operasional
+### 6.6 Perintah operasional
 
 ```bash
 # build dan jalankan
 cd deploy && docker compose up -d --build
 
 # lihat log
-docker compose logs -f api
+docker compose logs -f api caddy
 
 # cek status
 docker compose ps
 
-# seed dijalankan otomatis saat API start (idempotent, AUTO_SEED=true)
-# jalankan manual bila perlu
+# seed manual (biasanya otomatis saat startup)
 docker compose exec api python -m app.seed
 
-# backup basis data
-docker compose exec db mariadb-dump -u root -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" > backup.sql
+# backup basis data (variabel dibaca di dalam container)
+docker compose exec -T db \
+  sh -c 'mariadb-dump -u root -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' > backup.sql
 ```
+
+Dari root repositori, gunakan `make dev-up`, `make prod-up`, `make seed`,
+`make backup`, dan `make prod-logs`. Jika hanya tersedia binary lama, jalankan
+`COMPOSE=docker-compose make prod-up`.
 
 ---
 
-## 6. Strategi Deployment VPS
+## 7. Strategi Deployment VPS
 
-### 6.1 Prasyarat
+### 7.1 Prasyarat
 
 - VPS Ubuntu 22.04/24.04, minimal 1 vCPU / 1 GB RAM (2 GB disarankan).
 - Domain dengan record `A` untuk `api.<domain>` mengarah ke IP VPS.
 - Akses SSH dengan user non-root bersudo.
+- Port 80 dan 443 terbuka; port 8000/3306 tidak.
 
-### 6.2 Langkah deployment
+### 7.2 Langkah deployment
 
 **Langkah 1 — Hardening dasar server.**
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y nginx docker.io docker-compose-v2 git ufw
+sudo apt install -y docker.io docker-compose-v2 git ufw
 sudo ufw allow OpenSSH
-sudo ufw allow 'Nginx Full'
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
@@ -361,154 +469,60 @@ nano .env   # isi seluruh nilai; JWT_SECRET hasil `openssl rand -hex 32`
 chmod 600 .env
 ```
 
-**Langkah 3 — Jalankan container.**
+**Langkah 3 — Jalankan stack.**
 
 ```bash
 docker compose up -d --build
-curl -s http://127.0.0.1:8000/health
+docker compose ps
 ```
 
-**Langkah 4 — Konfigurasi Nginx.**
-
-`/etc/nginx/sites-available/kumi`:
-
-```nginx
-server {
-    listen 80;
-    listen [::]:80;
-    server_name api.example.com;
-
-    # Let's Encrypt HTTP-01 challenge
-    location /.well-known/acme-challenge/ {
-        root /var/www/html;
-    }
-
-    location / {
-        return 301 https://$host$request_uri;
-    }
-}
-
-server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
-    server_name api.example.com;
-
-    ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers on;
-
-    # batas ukuran body request
-    client_max_body_size 1m;
-
-    # rate limit dasar untuk endpoint auth
-    location /api/v1/auth/ {
-        limit_req zone=auth burst=5 nodelay;
-        proxy_pass http://127.0.0.1:8000;
-        include /etc/nginx/proxy_params;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 60s;
-    }
-}
-```
-
-`deploy/nginx/kumi.conf` sudah memuat `limit_req_zone` dan `limit_req_status 429`
-di bagian atas file. Jika Anda memisahkan zone ke `/etc/nginx/nginx.conf`, hapus
-baris `limit_req_zone` dari file situs agar tidak didefinisikan dua kali.
-
-Aktifkan situs dan uji konfigurasi:
+**Langkah 4 — Verifikasi.**
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/kumi /etc/nginx/sites-enabled/kumi
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
-sudo systemctl reload nginx
+curl -fsS https://api.example.com/health
+curl -fsS https://api.example.com/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ __schema { queryType { name } } }"}'
 ```
 
-**Langkah 5 — Terbitkan sertifikat SSL.**
+Caddy menangani HTTP→HTTPS dan perpanjangan sertifikat. Tidak perlu Certbot
+atau konfigurasi Nginx terpisah.
 
-```bash
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d api.example.com --redirect -m admin@example.com --agree-tos
-```
+### 7.3 CORS
 
-Perpanjangan otomatis sudah dipasang oleh paket Debian/Ubuntu melalui timer systemd. Verifikasi:
+Flutter Android tidak menerapkan same-origin policy, sehingga CORS tidak
+diperlukan untuk aplikasi mobile. CORS hanya relevan bila:
 
-```bash
-sudo certbot renew --dry-run
-sudo systemctl list-timers | grep certbot
-```
+- aplikasi dijalankan sebagai Flutter Web, atau
+- dokumentasi diakses dari browser pada origin berbeda.
 
-**Langkah 6 — Verifikasi publik.**
+Untuk produksi mobile-only, biarkan `CORS_ORIGINS` kosong. Bila Flutter Web
+dipakai, isi daftar origin eksplisit (bukan `*` jika memakai cookie).
 
-```bash
-curl -i https://api.example.com/health
-curl -i https://api.example.com/docs   # opsional: nonaktifkan di produksi
-```
+### 7.4 Hardening tambahan
 
-### 6.3 Penanganan CORS
-
-Flutter mobile **tidak** menerapkan kebijakan same-origin seperti browser, sehingga CORS tidak diperlukan untuk build Android/iOS. CORS tetap wajib bila:
-
-- aplikasi dijalankan sebagai **Flutter Web**, atau
-- dokumentasi `/docs` diakses dari browser pada origin berbeda.
-
-Konfigurasi FastAPI:
-
-```python
-from fastapi.middleware.cors import CORSMiddleware
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,   # ["*"] untuk demo, daftar eksplisit untuk produksi
-    allow_credentials=False,               # JWT dikirim via header, bukan cookie
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Timezone-Offset"],
-)
-```
-
-Aturan:
-
-| Lingkungan | `allow_origins` |
-|---|---|
-| Pengembangan lokal | `["http://localhost:8080"]` |
-| Produksi dengan Flutter Web | Daftar origin eksplisit, mis. `["https://app.example.com"]` |
-| Produksi mobile-only | Daftar kosong atau origin dokumentasi |
-
-`allow_credentials` harus `false` selama token dikirim lewat header `Authorization`. Kombinasi `allow_origins=["*"]` dengan `allow_credentials=True` ditolak browser dan harus dihindari.
-
-### 6.4 Hardening tambahan
-
-- Nonaktifkan `/docs` dan `/redoc` di produksi (`docs_url=None`) atau lindungi dengan autentikasi.
-- Jalankan container sebagai user non-root di Dockerfile produksi.
-- Batasi akses SSH dengan key-only (`PasswordAuthentication no`).
+- Nonaktifkan `/docs` dan `/redoc` di produksi (`DEBUG=false`).
+- Container API sudah berjalan sebagai user non-root (`kumi`, UID 10001).
+- Batasi SSH dengan key-only (`PasswordAuthentication no`).
 - Pasang `fail2ban` untuk SSH.
-- Backup harian: `mariadb-dump` ke direktori terpisah + rotasi 7 hari (cron).
-- Pantau disk dan memori: `docker stats`, logrotate untuk log container.
+- Backup harian `mariadb-dump` + rotasi 7 hari (cron).
+- Pantau disk/memori dengan `docker stats`; gunakan logrotate untuk log container.
 - Gunakan `restart: unless-stopped` agar container pulih setelah reboot.
 
-### 6.5 Checklist go-live
+### 7.5 Checklist go-live
 
-- [ ] `GET /health` mengembalikan `{"status":"ok"}` melalui HTTPS
-- [ ] Sertifikat valid dan perpanjangan otomatis teruji (`--dry-run`)
+- [ ] `GET https://api.<domain>/health` mengembalikan `{"status":"ok"}`
+- [ ] Sertifikat HTTPS valid dan otomatis diperbarui
 - [ ] Port 8000 dan 3306 tidak terbuka ke publik (`sudo ss -tlnp`)
 - [ ] `.env` berisi secret kuat dan permission `600`
 - [ ] `JWT_SECRET` bukan nilai contoh
-- [ ] Login Google berhasil dari perangkat fisik terhadap API produksi
-- [ ] CORS sesuai kebutuhan (mobile-only atau daftar origin eksplisit)
+- [ ] Login Google berhasil dari perangkat Android fisik terhadap API produksi
+- [ ] GraphQL `query me` berhasil dengan JWT produksi
+- [ ] REST fallback (`USE_GRAPHQL=false`) masih berfungsi
 - [ ] Backup basis data terjadwal dan pernah diuji restore
 - [ ] Log tidak memuat token, ID Token, atau data pribadi
 
-### 6.6 Rollback
+### 7.6 Rollback
 
 ```bash
 cd /opt/kumi
@@ -517,30 +531,58 @@ cd deploy
 docker compose up -d --build
 ```
 
-Karena skema MVP dikelola dengan migrasi yang aditif, rollback kode tidak memerlukan rollback basis data. Bila migrasi destruktif diperlukan, backup harus dibuat lebih dulu dan prosedur rollback didokumentasikan pada PR terkait.
+Skema MVP dikelola dengan migrasi aditif, sehingga rollback kode umumnya tidak
+memerlukan rollback basis data. Untuk migrasi destruktif, backup wajib dibuat
+lebih dahulu.
 
 ---
 
-## 7. Alur Data Ringkas per Fitur
+## 8. Notifikasi & Zona Waktu
+
+### 8.1 Notifikasi lokal
+
+- Notifikasi dijadwalkan di perangkat 15 menit sebelum `due_time`.
+- Tidak ada push server/FCM pada MVP.
+- Saat aplikasi mulai atau pengguna login, klien mengambil tugas `pending` dan
+  menjadwalkan ulang seluruh reminder (`cancelAllPendingNotifications()` lalu
+  `scheduleTaskReminder()`).
+- Saat tugas selesai/dihapus, reminder dibatalkan.
+- Saat logout, seluruh reminder dibatalkan agar tidak bocor ke akun berikutnya.
+- Izin notifikasi Android 13+ diminta saat layar Tugas pertama kali dibuka.
+
+### 8.2 Zona waktu
+
+- Timestamp disimpan sebagai naive UTC dan dikirim dengan sufiks `Z`.
+- Klien mengirim `X-Timezone-Offset` (menit dari UTC, mis. `420` untuk WIB).
+- Backend memakai offset tersebut untuk batas hari lokal, `completed_today`,
+  filter tanggal, dan perhitungan streak.
+- Tanpa header, backend memakai `DEFAULT_TZ_OFFSET_MINUTES`.
+
+---
+
+## 9. Alur Data Ringkas per Fitur
 
 | Fitur | Alur |
 |---|---|
-| Login | Flutter → Google → ID Token → API → verifikasi → JWT |
-| Lihat tugas | Flutter → API (JWT) → MariaDB → JSON |
-| Tambah tugas | Flutter → API → validasi → MariaDB → JSON → jadwalkan notifikasi lokal |
-| Selesai tugas | Flutter → API → update status → hitung streak → cek badge → JSON → animasi maskot |
-| Dialog maskot | Flutter (konteks) → API → pilih dialog acak sesuai konteks → JSON |
-| Notifikasi | Sepenuhnya di perangkat; tidak ada push server |
+| Login | Flutter → Google → ID Token → GraphQL `loginWithGoogle` → verifikasi → JWT |
+| Lihat tugas | Flutter → GraphQL `tasks`/`home` → MariaDB → JSON |
+| Tambah tugas | Flutter → GraphQL `createTask` → validasi → MariaDB → jadwalkan notifikasi |
+| Selesai tugas | Flutter → GraphQL `toggleTaskComplete` → streak + badge → animasi maskot |
+| Dialog maskot | Flutter → GraphQL `kumiDialog` → pilih dialog acak sesuai konteks |
+| Fallback | Flutter (`USE_GRAPHQL=false`) → REST `/api/v1/**` → service layer yang sama |
+| Notifikasi | Sepenuhnya di perangkat; dijadwalkan ulang saat start/login |
 
 ---
 
-## 8. Keputusan Arsitektur (ADR Ringkas)
+## 10. Keputusan Arsitektur (ADR Ringkas)
 
 | # | Keputusan | Alternatif | Alasan |
 |---|---|---|---|
 | 1 | JWT lokal setelah verifikasi Google | Sesi server-side | Stateless, sederhana, cocok untuk satu layanan |
-| 2 | Nginx di host, bukan container | Nginx sebagai container | Lebih sedikit lapisan; Certbot mudah; sesuai skala MVP |
-| 3 | Notifikasi lokal, bukan push | FCM | Menghindari dependensi layanan push dan konfigurasi tambahan |
-| 4 | Dialog berbasis aturan (tabel) | LLM | Sesuai batasan out-of-scope; hasil deterministik dan murah |
-| 5 | SQLAlchemy + PyMySQL | Async driver | Sederhana; beban MVP tidak menuntut async DB |
-| 6 | Port API hanya di localhost | Publikasi langsung | Mengurangi permukaan serangan; TLS terpusat di Nginx |
+| 2 | GraphQL hybrid, REST tetap hidup | GraphQL-only atau REST-only | Satu API utama untuk klien, fallback dan kompatibilitas terjaga |
+| 3 | Service layer bersama | Logika terpisah per transport | Menghindari duplikasi aturan bisnis |
+| 4 | Caddy sebagai reverse proxy | Nginx + Certbot | HTTPS otomatis, konfigurasi jauh lebih sedikit |
+| 5 | Notifikasi lokal, bukan push | FCM | Menghindari dependensi layanan push dan konfigurasi tambahan |
+| 6 | Dialog berbasis aturan (tabel) | LLM | Sesuai batasan out-of-scope; deterministik dan murah |
+| 7 | SQLAlchemy + PyMySQL | Async driver | Sederhana; beban MVP tidak menuntut async DB |
+| 8 | API dan DB hanya di jaringan internal | Publikasi port langsung | Mengurangi permukaan serangan; TLS terpusat di Caddy |

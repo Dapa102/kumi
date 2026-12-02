@@ -9,3 +9,4 @@ PyJWT==2.10.1
 google-auth==2.36.0
 requests==2.32.3
 python-multipart==0.0.19
+strawberry-graphql[fastapi]==0.343.3

@@ -38,10 +38,12 @@
 |---|---|---|---|
 | Display (angka streak) | 40 sp | Bold | Line height 1.1 |
 | H1 (judul layar) | 24 sp | Bold | — |
+| Title/Large (greeting, nama profil) | 22 sp | Bold | — |
 | H2 (judul kartu) | 18 sp | SemiBold | — |
 | Body | 14 sp | Regular | Minimum 14 sp untuk teks utama |
 | Caption | 12 sp | Regular | Hanya untuk metadata, kontras tetap AA |
 | Speech bubble | 15 sp | Medium | Maksimum 3 baris |
+| Wordmark (splash) | 28 sp | Bold | Letter spacing 2 |
 
 ### 2.3 Spasi & radius
 
@@ -82,15 +84,13 @@
               └──────┬──────┘    └──────┬──────┘    └──────┬──────┘
                      │                  │                  │
                      │                  ▼                  │
-                     │           ┌─────────────┐           │
-                     │           │ Achievements│           │
-                     │           └─────────────┘           │
+                     │           [badge sheet]             │
                      │                                     │
                      └──────────> [modal] <────────────────┘
                                    simpan/hapus
 ```
 
-Navigasi utama memakai `BottomNavigationBar` dengan tiga tab: **Home**, **Tugas**, **Profil**. Form tugas dibuka sebagai `ModalBottomSheet` (bukan halaman penuh) agar konteks daftar tetap terlihat.
+Navigasi utama memakai `BottomNavigationBar` dengan tiga tab: **Home**, **Tugas**, **Profil**. Form tugas dibuka sebagai `ModalBottomSheet` (bukan halaman penuh) agar konteks daftar tetap terlihat. Achievement **bukan layar terpisah**: grid badge berada di dalam Profile, dan tap badge membuka bottom sheet detail.
 
 ---
 
@@ -186,7 +186,7 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 
 ```
 ┌───────────────────────────────┐
-│  Hai, Rani          [🔔] [👤] │  ← greeting + ikon
+│  Hai, Rani               [👤] │  ← greeting + avatar
 │  Senin, 19 Oktober            │  ← 12 sp muted
 │                               │
 │  ┌─────────────────────────┐  │
@@ -210,7 +210,7 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 │  │ ✓ 08.40  Baca jurnal    │  │  ← selesai, teks coret
 │  └─────────────────────────┘  │
 │                               │
-│  Lihat semua tugas →          │
+│  Lihat semua →                │
 │                               │
 │ [ Home ] [ Tugas ] [ Profil ] │
 └───────────────────────────────┘
@@ -225,7 +225,7 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 | Speech bubble | Muncul setelah tap; teks dari API; maksimum 3 baris; hilang setelah 6 detik atau tap di luar |
 | Progress | `completed_today / total_today`; bila total 0 → teks "Belum ada tugas hari ini" |
 | Daftar jadwal | Maksimum 3 item terdekat; item selesai tetap tampil dengan gaya redup |
-| Empty state | Ilustrasi kecil + tombol "Tambah tugas" |
+| Empty state | Ilustrasi kecil + judul "Belum ada tugas hari ini" + pesan "Tambahkan satu tugas untuk memulai."; **tanpa tombol** — tambah tugas lewat tab Tugas |
 
 ### 6.4 Interaksi
 
@@ -332,7 +332,7 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 | Judul kosong | Border error + "Judul wajib diisi"; tombol Simpan tetap aktif tetapi memblokir submit |
 | Judul > 150 karakter | Counter merah, submit diblokir |
 | Tenggat di masa lalu | Peringatan kuning "Tenggat sudah lewat" + konfirmasi |
-| Simpan sukses | Tutup modal, item muncul di posisi terurut, jadwalkan notifikasi |
+| Simpan sukses | Tutup modal, item muncul di posisi terurut, jadwalkan notifikasi. Tidak ada SnackBar sukses; umpan balik berupa item baru di daftar |
 | Simpan gagal | Modal tetap terbuka, SnackBar error, data tidak hilang |
 | Hapus | Dialog konfirmasi "Hapus tugas ini?" → batal/hapus |
 | Keyboard | Modal naik mengikuti keyboard; tombol Simpan tetap terlihat |
@@ -348,9 +348,9 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 │  Profil                       │
 │                               │
 │        ╭─────────╮            │
-│        │  foto   │            │  ← avatar 88 dp, border 3 dp
+│        │  foto   │            │  ← avatar 88 dp
 │        ╰─────────╯            │
-│        Rani Putri             │  ← 20 sp semibold
+│        Rani Putri             │  ← 22 sp semibold
 │     rani@example.com          │  ← 12 sp muted
 │        [ Edit nama ]          │
 │                               │
@@ -359,11 +359,11 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 │  │  Streak   │  Selesai  │    │  ← stat cards
 │  └───────────┴───────────┘    │
 │                               │
-│  Achievement          2 / 6   │
+│  Achievement          3 / 6   │
 │  ┌─────┬─────┬─────┐          │
 │  │ 🏅  │ 🏅  │ 🔒  │          │  ← grid 3 kolom
 │  ├─────┼─────┼─────┤          │
-│  │ 🔒  │ 🔒  │ 🔒  │          │
+│  │ 🏅  │ 🔒  │ 🔒  │          │
 │  └─────┴─────┴─────┘          │
 │                               │
 │  ┌─────────────────────────┐  │
@@ -379,11 +379,15 @@ Menjawab "apa yang perlu aku lakukan hari ini" dan memberi kehangatan lewat mask
 |---|---|
 | Avatar | `CircleAvatar` dari `picture_url`; fallback inisial nama |
 | Nama | Hasil edit pengguna, bukan selalu nama Google |
-| Stat cards | Streak saat ini dan total tugas selesai |
+| Stat cards | Streak saat ini dan total tugas selesai. Angka 40 sp bold, label 12 sp muted, isi rata tengah, **tanpa ikon** |
 | Grid badge | 3 kolom; badge diraih berwarna, belum diraih `kumiMuted` + ikon kunci |
-| Tap badge | Bottom sheet: nama, deskripsi kriteria, tanggal diraih (bila ada) |
+| Tap badge | Bottom sheet: nama, deskripsi kriteria, tanggal diraih (bila ada). Badge terkunci memakai ikon gembok tanpa baris tanggal |
 | Edit nama | Dialog dengan `TextField`, validasi 1–100 karakter |
 | Keluar | Dialog konfirmasi; hapus token + data sesi |
+
+Achievement bukan layar terpisah. Tidak ada rute `/profile/achievements`; seluruh badge ditampilkan sebagai grid di layar Profile, dan detailnya dibuka sebagai bottom sheet.
+
+> **Selisih dengan aplikasi saat ini.** `lib/shared/widgets/stat_card.dart` masih menampilkan ikon 20 dp di atas angka dan memakai ukuran 24 sp (`headlineSmall`). Desain menetapkan **tanpa ikon, 40 sp, rata tengah**. Samakan komponen itu agar mockup dan aplikasi tidak berbeda.
 
 ### 8.3 State
 
@@ -453,9 +457,9 @@ Tap
 
 | Aset | Ukuran | Format | Catatan |
 |---|---|---|---|
-| `kumi_idle` | 512×512 | PNG transparan / SVG | Posisi duduk, mata terbuka |
-| `kumi_happy` | 512×512 | PNG transparan / SVG | Untuk perayaan |
-| `kumi_sleepy` | 512×512 | PNG transparan / SVG | Konteks malam (opsional) |
+| `kumi_idle` | 512×512 | PNG transparan / SVG | Kepala rubah, mata terbuka |
+| `kumi_happy` | 512×512 | PNG transparan / SVG | Kepala rubah, mata melengkung, untuk perayaan |
+| `kumi_sleepy` | 512×512 | PNG transparan / SVG | Kepala rubah, mata garis, konteks malam |
 | Ikon badge | 96×96 | PNG / SVG | 6 badge |
 
 Placeholder MVP memakai ilustrasi vektor sederhana; animasi dilakukan pada widget (bukan frame-by-frame) agar tidak membutuhkan aset animasi tambahan.
@@ -470,10 +474,12 @@ Placeholder MVP memakai ilustrasi vektor sederhana; animasi dilakukan pada widge
 | `KumiSpeechBubble` | Home | `text`, `visible`, `onDismiss` |
 | `TaskCard` | Home, Tasks | `task`, `onToggle`, `onTap`, `onMenu` |
 | `DailyProgressBar` | Home | `completed`, `total` |
-| `StatCard` | Profile | `label`, `value`, `icon` |
+| `StatCard` | Profile | `label`, `value` |
 | `AchievementTile` | Profile | `achievement`, `earned`, `onTap` |
 | `EmptyState` | Tasks, Home | `illustration`, `title`, `actionLabel`, `onAction` |
 | `ErrorRetry` | Semua | `message`, `onRetry` |
+
+Semua komponen interaktif memiliki state `pressed`; `KumiInput` juga memiliki `focus` dan `error`. Nilai visual dan durasinya didefinisikan di `07-stitch-figma-workflow.md` §4.5, dan peta koneksi prototype-nya di §4.6.
 
 ---
 
@@ -500,7 +506,6 @@ Placeholder MVP memakai ilustrasi vektor sederhana; animasi dilakukan pada widge
 | Home | `/home` | — |
 | Tasks | `/tasks` | `date?` |
 | Profile | `/profile` | — |
-| Achievements | `/profile/achievements` | — |
 | Task form | modal | `task?` (null = tambah) |
 
 Navigasi memakai `go_router` dengan redirect berbasis status autentikasi: belum login → `/login`; sudah login dan membuka `/login` → `/home`.

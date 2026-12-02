@@ -46,6 +46,7 @@ class _KumiAppState extends State<KumiApp> {
   late final ProfileController _profileController;
   late final GoRouter _router;
   bool _bootstrapped = false;
+  AuthStatus _lastAuthStatus = AuthStatus.unknown;
 
   @override
   void initState() {
@@ -72,6 +73,9 @@ class _KumiAppState extends State<KumiApp> {
       repository: _taskRepository,
       auth: _authController,
     );
+
+    _lastAuthStatus = _authController.status;
+    _authController.addListener(_onAuthChanged);
 
     _router = GoRouter(
       initialLocation: '/',
@@ -137,8 +141,22 @@ class _KumiAppState extends State<KumiApp> {
     if (mounted) setState(() {});
   }
 
+  /// Keeps the on-device reminder queue in sync with the signed-in account.
+  void _onAuthChanged() {
+    final status = _authController.status;
+    if (status == _lastAuthStatus) return;
+
+    if (status == AuthStatus.authenticated) {
+      unawaited(_tasksController.rescheduleReminders());
+    } else if (_lastAuthStatus == AuthStatus.authenticated) {
+      unawaited(_notifications.cancelAllTaskReminders());
+    }
+    _lastAuthStatus = status;
+  }
+
   @override
   void dispose() {
+    _authController.removeListener(_onAuthChanged);
     _homeController.dispose();
     _tasksController.dispose();
     _profileController.dispose();

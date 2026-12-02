@@ -95,6 +95,56 @@ class ApiClient {
     return _send(() => _client.delete(uri, headers: _headers()));
   }
 
+  /// Executes a GraphQL operation against `/graphql`.
+  ///
+  /// GraphQL always answers with HTTP 200 for domain errors, so the standard
+  /// error envelope is translated into [ApiException] to keep controllers
+  /// transport-agnostic.
+  Future<Map<String, dynamic>> graphql(
+    String query, {
+    Map<String, dynamic>? variables,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/graphql');
+    final decoded = await _send(
+      () => _client.post(
+        uri,
+        headers: _headers(),
+        body: jsonEncode({'query': query, 'variables': variables ?? {}}),
+      ),
+    );
+
+    final payload = decoded as Map<String, dynamic>? ?? const {};
+    final errors = payload['errors'] as List<dynamic>?;
+    if (errors != null && errors.isNotEmpty) {
+      final first = errors.first as Map<String, dynamic>;
+      final extensions =
+          first['extensions'] as Map<String, dynamic>? ?? const {};
+      final code = (extensions['code'] ?? 'ERROR').toString();
+      final rawFields = extensions['fields'];
+      final fields = rawFields is Map
+          ? rawFields.map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : null;
+      final statusCode = switch (code) {
+        'UNAUTHORIZED' ||
+        'TOKEN_EXPIRED' ||
+        'INVALID_GOOGLE_TOKEN' ||
+        'EMAIL_NOT_VERIFIED' => 401,
+        'NOT_FOUND' => 404,
+        _ => 422,
+      };
+      throw ApiException(
+        statusCode,
+        code,
+        (first['message'] ?? 'Terjadi kesalahan.').toString(),
+        fields: fields,
+      );
+    }
+
+    return payload['data'] as Map<String, dynamic>? ?? const {};
+  }
+
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     late http.Response response;
     try {

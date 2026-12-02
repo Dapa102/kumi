@@ -1,0 +1,57 @@
+services:
+  db:
+    image: mariadb:11.4
+    container_name: kumi-db-dev
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD wajib diisi}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-kumi}
+      MARIADB_USER: ${MARIADB_USER:-kumi_app}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD wajib diisi}
+    volumes:
+      - mariadb_dev_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - kumi-net-dev
+
+  api:
+    build:
+      context: ../backend
+    container_name: kumi-api-dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DEBUG: ${DEBUG:-true}
+      DATABASE_URL: mysql+pymysql://${MARIADB_USER:-kumi_app}:${MARIADB_PASSWORD}@db:3306/${MARIADB_DATABASE:-kumi}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi (openssl rand -hex 32)}
+      JWT_EXPIRE_DAYS: ${JWT_EXPIRE_DAYS:-7}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      DEFAULT_TZ_OFFSET_MINUTES: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
+      TZ: ${TZ:-Asia/Jakarta}
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --proxy-headers
+    volumes:
+      - ../backend/app:/app/app
+    ports:
+      - "8000:8000"
+    networks:
+      - kumi-net-dev
+
+volumes:
+  mariadb_dev_data:
+
+networks:
+  kumi-net-dev:
+    driver: bridge

@@ -16,6 +16,13 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Use the GraphQL layer for app data. REST remains available as a fallback,
+  /// so this is a hybrid client.
+  static const bool useGraphQl = bool.fromEnvironment(
+    'USE_GRAPHQL',
+    defaultValue: true,
+  );
+
   static const Duration requestTimeout = Duration(seconds: 15);
   static const Duration splashMinimumDuration = Duration(milliseconds: 1200);
 }

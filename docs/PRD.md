@@ -43,7 +43,7 @@ Menjadi pendamping harian yang membuat pengelolaan tugas terasa ringan, hangat, 
 
 ### 1.2 Ringkasan
 
-Kumi adalah aplikasi Flutter yang berkomunikasi dengan REST API FastAPI. Pengguna masuk dengan akun Google, mengelola tugas harian, menerima notifikasi lokal, dan berinteraksi dengan maskot rubah bernama Kumi. Backend menyimpan data pada MariaDB dan mengembalikan dialog kontekstual berdasarkan waktu serta status tugas.
+Kumi adalah aplikasi Flutter yang berkomunikasi dengan API FastAPI hibrida (GraphQL utama, REST fallback). Pengguna masuk dengan akun Google, mengelola tugas harian, menerima notifikasi lokal, dan berinteraksi dengan maskot rubah bernama Kumi. Backend menyimpan data pada MariaDB dan mengembalikan dialog kontekstual berdasarkan waktu serta status tugas.
 
 MVP mencakup:
 
@@ -54,7 +54,7 @@ MVP mencakup:
 - Streak dan enam badge pencapaian.
 - Profil, edit nama, dan grid pencapaian.
 - Dialog maskot berbasis konteks dengan fallback offline.
-- Deployment publik melalui Nginx dan HTTPS.
+- Deployment publik melalui Caddy dan HTTPS otomatis.
 
 ### 1.3 Prinsip Produk
 
@@ -73,9 +73,9 @@ MVP mencakup:
 | Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic |
 | Basis data | MariaDB 11.4 di produksi; SQLite untuk test lokal |
 | Autentikasi | Google Sign-In (ID Token) ditukar dengan JWT lokal HS256 |
-| Infrastruktur | VPS, Docker Compose, Nginx reverse proxy, Let’s Encrypt |
+| Infrastruktur | VPS, Docker Compose, Caddy reverse proxy, Let’s Encrypt |
 | Notifikasi | Lokal, dijadwalkan perangkat; tanpa push server |
-| Format API | REST, JSON, prefix `/api/v1` |
+| Format API | GraphQL (utama) + REST fallback, JSON |
 | Bahasa | Indonesia |
 | Perangkat | Android 7.0+ dan iOS 15+ (mengikuti konfigurasi build aktual) |
 
@@ -380,7 +380,7 @@ flowchart TD
 | **FR-SYS-12** | Backup dan restore terdokumentasi dan diuji | Should | **Given** data produksi; **When** backup dijalankan; **Then** dump dapat dipulihkan ke database bersih | 🟠 |
 | **FR-SYS-13** | Metrik inti terinstrumentasi | Should | **Given** pengguna membuka sesi/mengetuk maskot; **When** event terjadi; **Then** event tercatat cukup untuk menghitung retensi dan engagement | ⚪ |
 
-**Catatan:** `FR-SYS-11` parsial karena konfigurasi Nginx memakai `limit_req zone=auth`, tetapi definisi zone tidak disertakan dalam file konfigurasi yang disediakan dan harus ditambahkan manual di `nginx.conf`. Selain itu, `limit_req_status` tidak diset, sehingga respons default Nginx adalah `503`, bukan `429` seperti pada kontrak API. `FR-SYS-05` bergantung pada eksekusi `python -m app.seed`; container tidak menjalankannya otomatis.
+**Catatan:** `FR-SYS-11` masih parsial karena rate limit belum dikonfigurasi di Caddy. `FR-SYS-05` kini terpenuhi: seed dijalankan otomatis saat startup (`AUTO_SEED=true`, idempotent) dan tetap dapat dijalankan manual.
 
 ---
 
@@ -889,6 +889,11 @@ curl -s http://127.0.0.1:8000/health
 ---
 
 ## Lampiran B — Snapshot Status Implementasi per 25 Oktober 2026
+
+> **Catatan historis:** lampiran ini dipertahankan sebagai riwayat. Arsitektur
+> terbaru memakai GraphQL hybrid + Caddy, dengan service layer bersama; lihat
+> [`docs/02-architecture-deployment.md`](02-architecture-deployment.md) dan
+> [`docs/09-graphql.md`](09-graphql.md).
 
 ### B.1 Ringkasan
 

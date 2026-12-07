@@ -1,4 +1,4 @@
-package com.example.kumi
+package com.kumi.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -4,6 +4,9 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Google Sign-In: when GOOGLE_CLIENT_ID is configured, register the
+	     reversed client ID as a CFBundleURLSchemes entry here. See
+	     docs/12-sprint-log.md for the manual step. -->
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

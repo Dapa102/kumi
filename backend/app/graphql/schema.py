@@ -6,10 +6,11 @@ from typing import cast
 import strawberry
 from graphql import GraphQLError
 from pydantic import ValidationError as PydanticValidationError
-from strawberry.extensions import QueryDepthLimiter
+from strawberry.extensions import DisableIntrospection, QueryDepthLimiter
 from strawberry.schema.config import StrawberryConfig
 from strawberry.types import Info
 
+from app.config import settings
 from app.graphql.context import GraphQLContext
 from app.graphql.types import (
     AchievementListType,
@@ -34,6 +35,8 @@ from app.graphql.types import (
 )
 from app.schemas import (
     GoogleAuthRequest,
+    LoginRequest,
+    RegisterRequest,
     TaskComplete,
     TaskCreate,
     TaskUpdate,
@@ -125,6 +128,16 @@ class Query:
     ) -> TaskListType:
         user = _require_user(info)
         context = _context(info)
+        if not 1 <= limit <= 100:
+            raise GraphQLError(
+                "limit harus antara 1 dan 100.",
+                extensions={"code": "VALIDATION_ERROR", "fields": {"limit": "1..100"}},
+            )
+        if offset < 0:
+            raise GraphQLError(
+                "offset tidak boleh negatif.",
+                extensions={"code": "VALIDATION_ERROR", "fields": {"offset": ">=0"}},
+            )
         try:
             result = task_service.list_tasks(
                 context.db,
@@ -245,6 +258,41 @@ class Mutation:
         return auth_to_type(result)
 
     @strawberry.mutation
+    def register_with_password(
+        self, info: Info, email: str, password: str, name: str
+    ) -> AuthPayload:
+        context = _context(info)
+        try:
+            payload = RegisterRequest(email=email, password=password, name=name)
+            result = auth_service.register_with_password(
+                context.db,
+                email=payload.email,
+                name=payload.name,
+                password=payload.password,
+            )
+        except PydanticValidationError as exc:
+            raise _pydantic_error(exc) from exc
+        except ServiceError as exc:
+            raise _service_error(exc) from exc
+        return auth_to_type(result)
+
+    @strawberry.mutation
+    def login_with_password(self, info: Info, email: str, password: str) -> AuthPayload:
+        context = _context(info)
+        try:
+            payload = LoginRequest(email=email, password=password)
+            result = auth_service.login_with_password(
+                context.db,
+                email=payload.email,
+                password=payload.password,
+            )
+        except PydanticValidationError as exc:
+            raise _pydantic_error(exc) from exc
+        except ServiceError as exc:
+            raise _service_error(exc) from exc
+        return auth_to_type(result)
+
+    @strawberry.mutation
     def create_task(self, info: Info, input: CreateTaskInput) -> TaskType:
         user = _require_user(info)
         context = _context(info)
@@ -334,9 +382,18 @@ class Mutation:
         return profile_to_type(profile)
 
 
+def _schema_extensions() -> list[object]:
+    extensions: list[object] = [lambda: QueryDepthLimiter(max_depth=12)]
+    if not settings.debug:
+        # Introspection is a development aid. Keep it off in production so the
+        # whole schema is not advertised to anonymous clients.
+        extensions.append(lambda: DisableIntrospection())
+    return extensions
+
+
 schema = strawberry.Schema(
     query=Query,
     mutation=Mutation,
     config=StrawberryConfig(scalar_map={datetime: DateTimeZ}),
-    extensions=[lambda: QueryDepthLimiter(max_depth=12)],
+    extensions=_schema_extensions(),
 )

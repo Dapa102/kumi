@@ -8,7 +8,13 @@ from app.schemas.achievement import (
     GamificationResult,
     TaskCompleteResponse,
 )
-from app.schemas.auth import AuthResponse, GoogleAuthRequest, UserPublic
+from app.schemas.auth import (
+    AuthResponse,
+    GoogleAuthRequest,
+    LoginRequest,
+    RegisterRequest,
+    UserPublic,
+)
 from app.schemas.common import DialogContext, ORMModel, UtcDateTime
 from app.schemas.dialog import DialogOut
 from app.schemas.health import HealthOut
@@ -26,7 +32,9 @@ __all__ = [
     "GamificationResult",
     "GoogleAuthRequest",
     "HealthOut",
+    "LoginRequest",
     "ORMModel",
+    "RegisterRequest",
     "TaskComplete",
     "TaskCompleteResponse",
     "TaskCreate",

@@ -98,7 +98,9 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     task = get_owned_task(db, user.id, task_id)
 
     due = to_utc_naive(payload.due_time)
-    if not task.is_completed:
+    # Only validate when the due time actually changes. This lets a user fix the
+    # title of an overdue task without having to invent a new deadline.
+    if not task.is_completed and due != task.due_time:
         _reject_past_due(due)
 
     task.title = payload.title

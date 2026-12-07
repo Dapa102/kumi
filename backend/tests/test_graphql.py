@@ -64,6 +64,28 @@ def test_graphql_requires_authentication(client):
     assert _errors(body)[0]["extensions"]["code"] == "UNAUTHORIZED"
 
 
+def test_graphql_rejects_invalid_pagination(client, auth_headers):
+    query = """
+    query Tasks($limit: Int!, $offset: Int!) {
+      tasks(limit: $limit, offset: $offset) { total }
+    }
+    """
+
+    too_large = _gql(client, query, {"limit": 101, "offset": 0}, headers=auth_headers)
+    assert _errors(too_large)[0]["extensions"]["code"] == "VALIDATION_ERROR"
+
+    negative = _gql(client, query, {"limit": 10, "offset": -1}, headers=auth_headers)
+    assert _errors(negative)[0]["extensions"]["code"] == "VALIDATION_ERROR"
+
+    valid = _gql(client, query, {"limit": 100, "offset": 0}, headers=auth_headers)
+    assert "errors" not in valid
+
+
+def test_graphql_introspection_disabled_when_not_debug(client):
+    body = _gql(client, "{ __schema { queryType { name } } }")
+    assert _errors(body)
+
+
 def test_graphql_me_returns_profile(client, auth_headers):
     body = _gql(client, ME_QUERY, headers=auth_headers)
     assert "errors" not in body
@@ -214,3 +236,69 @@ def test_graphql_login_rejects_invalid_google_token(client):
         variables={"token": "x" * 40},
     )
     assert _errors(body)[0]["extensions"]["code"] == "INVALID_GOOGLE_TOKEN"
+
+
+REGISTER_WITH_PASSWORD = """
+mutation Register($email: String!, $password: String!, $name: String!) {
+  registerWithPassword(email: $email, password: $password, name: $name) {
+    accessToken
+    isNewUser
+    user { id email name }
+  }
+}
+"""
+
+LOGIN_WITH_PASSWORD = """
+mutation Login($email: String!, $password: String!) {
+  loginWithPassword(email: $email, password: $password) {
+    accessToken
+    isNewUser
+    user { email }
+  }
+}
+"""
+
+
+def test_graphql_register_and_login_with_password(client):
+    registered = _gql(
+        client,
+        REGISTER_WITH_PASSWORD,
+        variables={
+            "email": "graphql@example.com",
+            "password": "rahasia123",
+            "name": "Graph QL",
+        },
+    )
+    assert "errors" not in registered
+    payload = registered["data"]["registerWithPassword"]
+    assert payload["isNewUser"] is True
+    assert payload["user"]["email"] == "graphql@example.com"
+    assert payload["accessToken"]
+
+    logged_in = _gql(
+        client,
+        LOGIN_WITH_PASSWORD,
+        variables={"email": "graphql@example.com", "password": "rahasia123"},
+    )
+    assert "errors" not in logged_in
+    assert logged_in["data"]["loginWithPassword"]["user"]["email"] == "graphql@example.com"
+
+    rejected = _gql(
+        client,
+        LOGIN_WITH_PASSWORD,
+        variables={"email": "graphql@example.com", "password": "salah-sekali"},
+    )
+    assert _errors(rejected)[0]["extensions"]["code"] == "INVALID_CREDENTIALS"
+
+
+def test_graphql_register_rejects_duplicate_email(client, user):
+    body = _gql(
+        client,
+        REGISTER_WITH_PASSWORD,
+        variables={
+            "email": "rani@example.com",
+            "password": "rahasia123",
+            "name": "Rani",
+        },
+    )
+    assert _errors(body)[0]["extensions"]["code"] == "EMAIL_ALREADY_REGISTERED"

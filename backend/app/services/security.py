@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -5,6 +8,14 @@ from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
 from app.config import settings
+
+# scrypt parameters (OWASP-recommended minimum for interactive logins).
+_SCRYPT_N = 2**14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
+_SCRYPT_SALT_BYTES = 16
+_PASSWORD_SCHEME = "scrypt"
 
 
 class InvalidGoogleToken(Exception):
@@ -53,6 +64,36 @@ def verify_google_token(token: str) -> GoogleUserInfo:
         name=payload.get("name") or email.split("@")[0],
         picture_url=payload.get("picture"),
     )
+
+
+def _derive_password(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=_SCRYPT_N,
+        r=_SCRYPT_R,
+        p=_SCRYPT_P,
+        dklen=_SCRYPT_DKLEN,
+    )
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(_SCRYPT_SALT_BYTES)
+    derived = _derive_password(password, salt)
+    return f"{_PASSWORD_SCHEME}${salt.hex()}${derived.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        scheme, salt_hex, hash_hex = stored_hash.split("$", 2)
+        if scheme != _PASSWORD_SCHEME:
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(hash_hex)
+    except (AttributeError, ValueError):
+        return False
+
+    return hmac.compare_digest(_derive_password(password, salt), expected)
 
 
 def create_access_token(user_id: int) -> tuple[str, int]:

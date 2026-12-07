@@ -41,6 +41,18 @@ class UnauthorizedError(ServiceError):
     message = "Autentikasi diperlukan."
 
 
+class EmailAlreadyRegisteredError(ServiceError):
+    status_code = 409
+    code = "EMAIL_ALREADY_REGISTERED"
+    message = "Email sudah terdaftar."
+
+
+class InvalidCredentialsError(ServiceError):
+    status_code = 401
+    code = "INVALID_CREDENTIALS"
+    message = "Email atau password salah."
+
+
 class InvalidGoogleTokenError(ServiceError):
     status_code = 401
     code = "INVALID_GOOGLE_TOKEN"

@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     # Seed achievements/dialogs on startup (idempotent). Disable in tests.
     auto_seed: bool = True
 
+    # Run Alembic migrations on startup. Disable in tests, which manage their
+    # own schema.
+    auto_migrate: bool = True
+
+    # Simple per-process rate limiting (requests per minute).
+    rate_limit_per_minute: int = 120
+    auth_rate_limit_per_minute: int = 10
+
     # Fallback offset in minutes when the client does not send X-Timezone-Offset.
     default_tz_offset_minutes: int = 0
 

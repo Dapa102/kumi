@@ -3,6 +3,7 @@ import os
 # Must be set before importing app settings (JWT_SECRET is now required).
 os.environ.setdefault("JWT_SECRET", "test-secret-" + "0" * 40)
 os.environ.setdefault("AUTO_SEED", "false")
+os.environ.setdefault("AUTO_MIGRATE", "false")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,8 +13,16 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.middleware import reset_rate_limits
 from app.models import Achievement, User
 from app.services.security import create_access_token
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    reset_rate_limits()
+    yield
+    reset_rate_limits()
 
 
 @pytest.fixture()

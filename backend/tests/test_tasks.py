@@ -141,6 +141,23 @@ def test_update_task_rejects_past_due_time(client, auth_headers):
     assert response.json()["detail"]["fields"]["due_time"] == "Tenggat harus di masa depan"
 
 
+def test_update_overdue_task_allows_unchanged_due_time(client, db_session, user, auth_headers):
+    task = _create(client, auth_headers)
+    record = db_session.get(Task, task["id"])
+    record.due_time = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
+    db_session.commit()
+    unchanged_due = record.due_time.isoformat() + "Z"
+
+    response = client.put(
+        f"/api/v1/tasks/{task['id']}",
+        json={"title": "Judul yang diperbaiki", "due_time": unchanged_due},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["title"] == "Judul yang diperbaiki"
+
+
 def test_list_tasks_uses_client_local_day(client, db_session, user, auth_headers):
     # 2026-10-20 18:00 UTC is 2026-10-21 01:00 in WIB (UTC+7).
     db_session.add(

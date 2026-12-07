@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -11,18 +12,31 @@ from sqlalchemy.orm import Session
 from strawberry.fastapi import GraphQLRouter
 
 from app.config import cors_origin_list, settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
 from app.graphql.context import get_context
 from app.graphql.schema import schema as graphql_schema
+from app.middleware import RateLimitMiddleware, RequestContextMiddleware
+from app.migrations import run_migrations
 from app.routers import achievements, auth, kumi, tasks, user
 from app.schemas import HealthOut
 from app.seed import seed
 from app.services.errors import ServiceError
 
+logging.basicConfig(
+    level=logging.DEBUG if settings.debug else logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    # Alembic owns schema changes so an existing database is upgraded in place
+    # instead of being silently ignored by create_all().
+    if settings.auto_migrate:
+        run_migrations()
+    else:
+        # Tests and tooling manage their own schema.
+        logging.getLogger("kumi").info("auto_migrate disabled; skipping migrations")
     if settings.auto_seed:
         seed()
     yield
@@ -36,12 +50,21 @@ app = FastAPI(
     redoc_url="/redoc" if settings.debug else None,
 )
 
+# Rate limiting runs first so request logging still captures throttled calls.
+# CORS is added last, making it the outermost layer.
+app.add_middleware(
+    RateLimitMiddleware,
+    limit_per_minute=settings.rate_limit_per_minute,
+    auth_limit_per_minute=settings.auth_rate_limit_per_minute,
+)
+app.add_middleware(RequestContextMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origin_list(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Timezone-Offset"],
+    allow_headers=["Authorization", "Content-Type", "X-Timezone-Offset", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(auth.router)

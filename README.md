@@ -31,8 +31,11 @@ flutter run \
 ```
 
 `API_BASE_URL` default `http://10.0.2.2:8000` (emulator Android).
-`GOOGLE_CLIENT_ID` wajib diisi agar login Google berfungsi; jangan menyimpan nilai
-sensitif di dalam `lib/`.
+
+Aplikasi mendukung **daftar/masuk dengan email + password** (default) dan login
+Google sebagai opsi tambahan. `GOOGLE_CLIENT_ID` hanya perlu diisi bila ingin
+mengaktifkan tombol Google; tanpa nilai itu tombolnya disembunyikan. Jangan
+menyimpan nilai sensitif di dalam `lib/`.
 
 GraphQL aktif secara default. Untuk memaksa fallback REST:
 
@@ -63,6 +66,24 @@ uvicorn app.main:app --reload
 
 `JWT_SECRET` wajib diisi minimal 32 karakter — API menolak start jika kosong.
 Achievement dan dialog awal di-seed otomatis saat startup (`AUTO_SEED=true`, idempotent).
+
+Skema database dikelola dengan **Alembic**. Saat `AUTO_MIGRATE=true` (default),
+API menjalankan `alembic upgrade head` otomatis saat startup, termasuk
+meng-upgrade database lama yang belum punya kolom `users.password_hash`.
+Migrasi manual:
+
+```bash
+cd backend
+.venv/bin/alembic upgrade head      # memakai DATABASE_URL dari .env
+.venv/bin/alembic current
+```
+
+Matikan `AUTO_MIGRATE` hanya untuk test atau bila migrasi dijalankan terpisah
+oleh pipeline rilis.
+
+Rate limit default: 10 permintaan/menit untuk `/api/v1/auth/*` dan 120
+permintaan/menit untuk endpoint lain per alamat IP. Ubah lewat
+`AUTH_RATE_LIMIT_PER_MINUTE` dan `RATE_LIMIT_PER_MINUTE`.
 
 Endpoint lokal:
 
@@ -177,8 +198,12 @@ make prod-logs
 curl -fsS https://api.example.com/health
 curl -fsS https://api.example.com/graphql \
   -H 'Content-Type: application/json' \
-  -d '{"query":"{ __schema { queryType { name } } }"}'
+  -d '{"query":"{ __typename }"}'
 ```
+
+Introspeksi sengaja nonaktif di produksi (`DEBUG=false`), jadi jangan memakai
+query `__schema` untuk verifikasi. Gunakan `{ __typename }` atau query bisnis
+yang membutuhkan token.
 
 Caddy menyimpan sertifikat di volume `caddy_data`, sehingga tetap valid setelah
 container dibuat ulang. Perpanjangan sertifikat ditangani otomatis oleh Caddy.
@@ -231,6 +256,11 @@ memunculkan info deprecation untuk import `package:flutter/material.dart` lama.
 | [`docs/07-stitch-figma-workflow.md`](docs/07-stitch-figma-workflow.md) | Alur desain Stitch/Figma |
 | [`docs/08-stitch-interaction-prompts.md`](docs/08-stitch-interaction-prompts.md) | Prompt interaksi Stitch |
 | [`docs/09-graphql.md`](docs/09-graphql.md) | GraphQL hybrid API |
+| [`docs/10-ui-redesign.md`](docs/10-ui-redesign.md) | Arah redesign & design system |
+| [`docs/11-sprint-plan.md`](docs/11-sprint-plan.md) | Rencana sprint pasca-audit |
+| [`docs/12-sprint-log.md`](docs/12-sprint-log.md) | Catatan perubahan per sprint |
+| [`docs/13-api-reference.md`](docs/13-api-reference.md) | Referensi lengkap REST + GraphQL |
+| [`docs/14-manual-steps.md`](docs/14-manual-steps.md) | Checklist langkah manual & rilis |
 
 ## Kontribusi
 

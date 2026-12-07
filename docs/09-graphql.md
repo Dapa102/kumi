@@ -38,14 +38,36 @@ X-Timezone-Offset: 420
 
 | Header | Wajib | Keterangan |
 |---|---|---|
-| `Authorization: Bearer <jwt>` | Ya, kecuali `loginWithGoogle` | JWT lokal hasil login Google |
+| `Authorization: Bearer <jwt>` | Ya, kecuali mutation auth (`registerWithPassword`, `loginWithPassword`, `loginWithGoogle`) | JWT lokal hasil login |
 | `X-Timezone-Offset` | Tidak | Offset menit dari UTC; default `DEFAULT_TZ_OFFSET_MINUTES` |
 | `Content-Type` | Ya | `application/json` |
 
-Login tetap memakai ID Token Google:
+Daftar dan masuk dengan email + password:
 
 ```graphql
-mutation Login($idToken: String!) {
+mutation Register($email: String!, $password: String!, $name: String!) {
+  registerWithPassword(email: $email, password: $password, name: $name) {
+    accessToken
+    tokenType
+    expiresIn
+    isNewUser
+    user { id email name pictureUrl currentStreak createdAt }
+  }
+}
+
+mutation Login($email: String!, $password: String!) {
+  loginWithPassword(email: $email, password: $password) {
+    accessToken
+    isNewUser
+    user { id email name }
+  }
+}
+```
+
+Login Google tetap tersedia sebagai opsi:
+
+```graphql
+mutation LoginGoogle($idToken: String!) {
   loginWithGoogle(idToken: $idToken) {
     accessToken
     tokenType
@@ -112,6 +134,8 @@ query Home($date: Date) {
 
 | Field | Argumen | Mengembalikan | Auth |
 |---|---|---|---|
+| `registerWithPassword` | `email`, `password`, `name` | `AuthPayload` | Tidak |
+| `loginWithPassword` | `email`, `password` | `AuthPayload` | Tidak |
 | `loginWithGoogle` | `idToken` | `AuthPayload` | Tidak |
 | `createTask` | `input: CreateTaskInput!` | `Task` | Ya |
 | `updateTask` | `id`, `input: UpdateTaskInput!` | `Task` | Ya |
@@ -208,6 +232,10 @@ array `errors`:
 | `VALIDATION_ERROR` | Input gagal validasi; lihat `extensions.fields` |
 | `NOT_FOUND` | Resource tidak ada atau bukan milik pengguna |
 
+Rate limit bukan error domain GraphQL: middleware membalas HTTP `429` dengan
+body REST `{"detail": {"code": "RATE_LIMITED", ...}}` sebelum request mencapai
+resolver.
+
 `ApiClient.graphql()` di Flutter menerjemahkan envelope ini menjadi
 `ApiException` dengan `code`, `message`, dan `fields`, sehingga controller tidak
 perlu mengetahui transport yang dipakai.
@@ -218,11 +246,24 @@ perlu mengetahui transport yang dipakai.
 
 - **Kedalaman query maksimum 12** melalui `QueryDepthLimiter`. Query lebih dalam
   ditolak sebelum resolver dijalankan.
+- **Paginasi divalidasi** pada `query tasks`: `limit` harus 1–100 dan `offset`
+  tidak boleh negatif. Pelanggaran menghasilkan `VALIDATION_ERROR`.
+- **Introspeksi dinonaktifkan** saat `DEBUG=false` melalui extension
+  `DisableIntrospection`; GraphiQL juga nonaktif. Saat `DEBUG=true` keduanya
+  tersedia untuk pengembangan.
+- **Rate limiting** diterapkan per alamat IP klien: endpoint `/api/v1/auth/*`
+  dibatasi 10 permintaan/menit dan endpoint lain 120 permintaan/menit (dapat
+  diatur lewat `AUTH_RATE_LIMIT_PER_MINUTE` dan `RATE_LIMIT_PER_MINUTE`).
+  Pelanggaran membalas HTTP `429` dengan `detail.code = "RATE_LIMITED"` dan
+  header `Retry-After: 60`. Batas ini disimpan di memori proses, jadi berlaku
+  per instance API; untuk skala horizontal gunakan rate limiter di edge atau
+  store bersama.
+- **Request ID**: setiap respons menyertakan header `X-Request-ID` (nilai dari
+  klien dipakai ulang bila ada) dan log request memuat ID tersebut.
 - Semua field terproteksi memanggil `_require_user()`; tidak ada akses resource
   tanpa `user_id` dari JWT.
 - Resource milik pengguna lain menghasilkan `NOT_FOUND`, bukan `FORBIDDEN`,
   agar keberadaannya tidak bocor.
-- Introspeksi dan GraphiQL hanya aktif saat `DEBUG=true`.
 - GraphQL tidak membuka jalur data baru: resolver memakai service layer yang
   sama dengan REST dan tetap memfilter berdasarkan pengguna.
 

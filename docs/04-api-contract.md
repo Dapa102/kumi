@@ -58,10 +58,12 @@ menjadi `ApiException` yang sama.
 |---|---|---|
 | 400 | `BAD_REQUEST` | Permintaan tidak dapat diproses (parameter tidak masuk akal) |
 | 401 | `INVALID_GOOGLE_TOKEN` | ID Token Google gagal diverifikasi |
+| 401 | `INVALID_CREDENTIALS` | Email/password salah saat login |
 | 401 | `TOKEN_EXPIRED` | JWT lokal kedaluwarsa |
 | 401 | `UNAUTHORIZED` | Header Authorization hilang/tidak valid |
 | 403 | `FORBIDDEN` | Resource bukan milik pengguna (dipakai terbatas; umumnya 404) |
 | 404 | `NOT_FOUND` | Resource tidak ada atau bukan milik pengguna |
+| 409 | `EMAIL_ALREADY_REGISTERED` | Email sudah dipakai akun lain |
 | 422 | `VALIDATION_ERROR` | Body/parameter gagal validasi Pydantic |
 | 429 | `RATE_LIMITED` | Melebihi batas permintaan |
 | 500 | `INTERNAL_ERROR` | Kesalahan tak terduga |
@@ -101,18 +103,20 @@ Semua resource di-scope per pengguna. Backend mengambil `user_id` dari klaim `su
 | # | Method | Path | Auth | Deskripsi |
 |---|---|---|---|---|
 | 0 | POST | `/graphql` | Kondisional | GraphQL API utama (lihat `docs/09-graphql.md`) |
-| 1 | POST | `/api/v1/auth/google` | No | Tukar ID Token Google dengan JWT lokal |
-| 2 | GET | `/api/v1/user/profile` | Yes | Ambil profil + statistik |
-| 3 | PUT | `/api/v1/user/profile` | Yes | Ubah nama tampilan |
-| 4 | GET | `/api/v1/tasks` | Yes | Daftar tugas (filter tanggal/status) |
-| 5 | POST | `/api/v1/tasks` | Yes | Buat tugas |
-| 6 | GET | `/api/v1/tasks/{id}` | Yes | Detail satu tugas |
-| 7 | PUT | `/api/v1/tasks/{id}` | Yes | Ubah tugas |
-| 8 | DELETE | `/api/v1/tasks/{id}` | Yes | Hapus tugas |
-| 9 | PATCH | `/api/v1/tasks/{id}/complete` | Yes | Toggle status selesai |
-| 10 | GET | `/api/v1/kumi/dialog` | Yes | Dialog maskot sesuai konteks |
-| 11 | GET | `/api/v1/achievements` | Yes | Daftar badge + status diraih |
-| 12 | GET | `/health` | No | Health check (API + DB) |
+| 1 | POST | `/api/v1/auth/register` | No | Daftar dengan email + password |
+| 2 | POST | `/api/v1/auth/login` | No | Masuk dengan email + password |
+| 3 | POST | `/api/v1/auth/google` | No | Tukar ID Token Google dengan JWT lokal |
+| 4 | GET | `/api/v1/user/profile` | Yes | Ambil profil + statistik |
+| 5 | PUT | `/api/v1/user/profile` | Yes | Ubah nama tampilan |
+| 6 | GET | `/api/v1/tasks` | Yes | Daftar tugas (filter tanggal/status) |
+| 7 | POST | `/api/v1/tasks` | Yes | Buat tugas |
+| 8 | GET | `/api/v1/tasks/{id}` | Yes | Detail satu tugas |
+| 9 | PUT | `/api/v1/tasks/{id}` | Yes | Ubah tugas |
+| 10 | DELETE | `/api/v1/tasks/{id}` | Yes | Hapus tugas |
+| 11 | PATCH | `/api/v1/tasks/{id}/complete` | Yes | Toggle status selesai |
+| 12 | GET | `/api/v1/kumi/dialog` | Yes | Dialog maskot sesuai konteks |
+| 13 | GET | `/api/v1/achievements` | Yes | Daftar badge + status diraih |
+| 14 | GET | `/health` | No | Health check (API + DB) |
 
 ---
 
@@ -125,7 +129,7 @@ Menukar ID Token Google dengan JWT lokal. Membuat pengguna baru bila belum ada.
 | Item | Nilai |
 |---|---|
 | **Auth Required** | No |
-| **Rate limit** | Belum dikonfigurasi pada Caddy (kandidat hardening berikutnya) |
+| **Rate limit** | 10 permintaan/menit per IP (`AUTH_RATE_LIMIT_PER_MINUTE`) |
 
 **Request header**
 
@@ -187,6 +191,56 @@ Content-Type: application/json
 2. `UPSERT` pengguna berdasarkan `google_id`.
 3. Perbarui `email` dan `picture_url` bila berubah; **jangan** timpa `name` bila pengguna pernah mengeditnya.
 4. Terbitkan JWT dengan klaim `sub`, `iat`, `exp`.
+
+---
+
+### 3.1.1 POST `/api/v1/auth/register`
+
+Mendaftarkan akun baru dengan email + password dan langsung menerbitkan JWT.
+Verifikasi email belum diwajibkan pada MVP.
+
+**Request body**
+
+```json
+{
+  "email": "rani@example.com",
+  "password": "rahasia123",
+  "name": "Rani Putri"
+}
+```
+
+| Field | Tipe | Wajib | Aturan |
+|---|---|---|---|
+| `email` | string | Ya | Format email valid; disimpan lowercase |
+| `password` | string | Ya | 8–128 karakter |
+| `name` | string | Ya | 1–100 karakter, spasi di awal/akhir dipangkas |
+
+**Response sukses — `201 Created`** — bentuk sama dengan respons `3.1`.
+
+| Status | `code` | Kondisi |
+|---|---|---|
+| 409 | `EMAIL_ALREADY_REGISTERED` | Email sudah dipakai |
+| 422 | `VALIDATION_ERROR` | Email/password/nama tidak valid |
+
+### 3.1.2 POST `/api/v1/auth/login`
+
+Masuk dengan email + password. Tidak membuat pengguna baru.
+
+**Request body**
+
+```json
+{
+  "email": "rani@example.com",
+  "password": "rahasia123"
+}
+```
+
+**Response sukses — `200 OK`** — bentuk sama dengan respons `3.1`.
+
+| Status | `code` | Kondisi |
+|---|---|---|
+| 401 | `INVALID_CREDENTIALS` | Email tidak terdaftar, akun hanya-Google, atau password salah |
+| 422 | `VALIDATION_ERROR` | Body tidak valid |
 
 ---
 

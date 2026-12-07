@@ -30,6 +30,7 @@
 │ email         UQ     │
 │ name                 │
 │ picture_url          │
+│ password_hash        │
 │ current_streak       │
 │ last_completed_date  │
 │ created_at           │
@@ -87,15 +88,17 @@
 
 ### 3.1 `users`
 
-Menyimpan identitas pengguna yang berasal dari Google Sign-In.
+Menyimpan identitas pengguna, baik yang mendaftar dengan email + password maupun
+yang masuk lewat Google Sign-In.
 
 | Nama Kolom | Tipe Data | Key | Constraints | Deskripsi |
 |---|---|---|---|---|
 | `id` | `BIGINT UNSIGNED` | PK | `AUTO_INCREMENT` | Identitas internal pengguna |
-| `google_id` | `VARCHAR(64)` | UQ | `NOT NULL`, `UNIQUE` | Klaim `sub` dari ID Token Google; kunci identitas eksternal |
-| `email` | `VARCHAR(255)` | UQ | `NOT NULL`, `UNIQUE` | Email dari Google; dipakai untuk identifikasi dan komunikasi |
+| `google_id` | `VARCHAR(64)` | UQ | `NULL`, `UNIQUE` | Klaim `sub` dari ID Token Google; `NULL` untuk akun email/password |
+| `email` | `VARCHAR(255)` | UQ | `NOT NULL`, `UNIQUE` | Email login; dipakai untuk identifikasi dan komunikasi |
 | `name` | `VARCHAR(100)` | — | `NOT NULL` | Nama tampilan; dapat diubah pengguna, tidak ditimpa otomatis oleh Google |
 | `picture_url` | `VARCHAR(512)` | — | `NULL` | URL foto profil Google |
+| `password_hash` | `VARCHAR(255)` | — | `NULL` | Hash scrypt untuk akun email/password; `NULL` untuk akun Google-only |
 | `current_streak` | `INT UNSIGNED` | — | `NOT NULL`, `DEFAULT 0` | Cache jumlah hari berturut-turut dengan minimal satu tugas selesai |
 | `last_completed_date` | `DATE` | — | `NULL` | Tanggal (UTC) terakhir pengguna menyelesaikan tugas; dasar perhitungan streak |
 | `created_at` | `DATETIME` | — | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP` | Waktu pendaftaran |
@@ -105,6 +108,7 @@ Menyimpan identitas pengguna yang berasal dari Google Sign-In.
 
 - `google_id` unik karena satu akun Google hanya boleh memetakan ke satu pengguna.
 - `email` unik untuk mencegah duplikasi akun bila `sub` berubah (kasus langka).
+- `password_hash` dan `google_id` sama-sama nullable: akun bisa dibuat lewat salah satu metode. Login Google tidak menautkan otomatis ke akun password berdasarkan email selama verifikasi email belum diaktifkan.
 - `name` sengaja tidak ditimpa saat login ulang agar hasil edit pengguna dihormati (lihat US-PROF-02).
 - `current_streak` adalah denormalisasi terkontrol; sumber kebenaran tetap `tasks.completed_at`, dan nilai ini dapat dihitung ulang.
 
@@ -198,10 +202,11 @@ USE kumi;
 
 CREATE TABLE users (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  google_id           VARCHAR(64)     NOT NULL,
+  google_id           VARCHAR(64)     NULL,
   email               VARCHAR(255)    NOT NULL,
   name                VARCHAR(100)    NOT NULL,
   picture_url         VARCHAR(512)    NULL,
+  password_hash       VARCHAR(255)    NULL,
   current_streak      INT UNSIGNED    NOT NULL DEFAULT 0,
   last_completed_date DATE            NULL,
   created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,

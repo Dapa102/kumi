@@ -130,8 +130,10 @@ class ApiClient {
         'UNAUTHORIZED' ||
         'TOKEN_EXPIRED' ||
         'INVALID_GOOGLE_TOKEN' ||
+        'INVALID_CREDENTIALS' ||
         'EMAIL_NOT_VERIFIED' => 401,
         'NOT_FOUND' => 404,
+        'EMAIL_ALREADY_REGISTERED' => 409,
         _ => 422,
       };
       throw ApiException(

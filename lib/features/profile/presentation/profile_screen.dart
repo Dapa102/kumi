@@ -9,6 +9,7 @@ import '../../../shared/widgets/achievement_tile.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/stat_card.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'profile_controller.dart';
 
@@ -112,7 +113,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showAchievement(Achievement achievement) {
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.xl,
@@ -123,25 +123,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              achievement.earned
-                  ? Icons.military_tech_rounded
-                  : Icons.lock_outline_rounded,
-              size: 56,
-              color: achievement.earned ? AppColors.primary : AppColors.muted,
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: achievement.earned
+                    ? AppColors.claySoft
+                    : AppColors.surface,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                achievement.earned
+                    ? Icons.military_tech_rounded
+                    : Icons.lock_outline_rounded,
+                size: 32,
+                color: achievement.earned
+                    ? AppColors.primaryDark
+                    : AppColors.muted,
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               achievement.name,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               achievement.description,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.muted),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             if (achievement.earnedAt != null) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -169,6 +180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: RefreshIndicator(
           onRefresh: controller.load,
           child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screenPadding,
               AppSpacing.lg,
@@ -176,58 +188,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               AppSpacing.xxl,
             ),
             children: [
+              Text('Profil', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 2),
               Text(
-                'Profil',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                'Hal-hal kecil yang sudah kamu capai.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.xl),
               if (controller.loading && profile == null)
-                const Center(child: CircularProgressIndicator())
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.xxl),
+                  child: Center(child: CircularProgressIndicator()),
+                )
               else if (controller.error != null && profile == null)
                 ErrorRetry(message: controller.error!, onRetry: controller.load)
               else ...[
-                Center(
-                  child: CircleAvatar(
-                    radius: 44,
-                    backgroundColor: AppColors.foxCream,
-                    backgroundImage: profile?.pictureUrl != null
-                        ? NetworkImage(profile!.pictureUrl!)
-                        : null,
-                    child: profile?.pictureUrl == null
-                        ? Text(
-                            (profile?.name.isNotEmpty ?? false)
-                                ? profile!.name[0].toUpperCase()
-                                : 'K',
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  profile?.name ?? '-',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  profile?.email ?? '-',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppColors.muted),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Center(
-                  child: TextButton(
-                    onPressed: _editName,
-                    child: const Text('Edit nama'),
-                  ),
-                ),
+                _IdentityCard(profile: profile, onEdit: _editName),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
@@ -250,13 +226,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Text(
                       'Achievement',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
                       '${controller.earnedCount} / ${controller.achievements.length}',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.muted),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
@@ -275,7 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           crossAxisCount: 3,
                           mainAxisSpacing: AppSpacing.sm,
                           crossAxisSpacing: AppSpacing.sm,
-                          childAspectRatio: 0.95,
+                          childAspectRatio: 0.92,
                         ),
                     itemCount: controller.achievements.length,
                     itemBuilder: (context, index) {
@@ -290,10 +264,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 OutlinedButton(
                   onPressed: _confirmSignOut,
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
                     foregroundColor: AppColors.danger,
                     side: BorderSide(
-                      color: AppColors.danger.withValues(alpha: 0.4),
+                      color: AppColors.danger.withValues(alpha: 0.35),
                     ),
                   ),
                   child: const Text('Keluar'),
@@ -302,6 +275,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({required this.profile, required this.onEdit});
+
+  final UserProfile? profile;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.outline),
+      ),
+      child: Row(
+        children: [
+          UserAvatar(
+            name: profile?.name ?? 'K',
+            pictureUrl: profile?.pictureUrl,
+            radius: 30,
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile?.name ?? '-',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  profile?.email ?? '-',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Edit nama',
+            onPressed: onEdit,
+            icon: const Icon(
+              Icons.edit_outlined,
+              size: 20,
+              color: AppColors.muted,
+            ),
+          ),
+        ],
       ),
     );
   }

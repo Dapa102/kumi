@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/models/models.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/token_storage.dart';
 import '../data/auth_repository.dart';
@@ -22,24 +23,58 @@ class AuthController extends ChangeNotifier {
   String? get error => _error;
   String? get userName => _userName;
 
-  Future<void> bootstrap() async {
-    await _repository.restoreToken();
-    final hasSession = await _repository.hasStoredSession();
-    _userName = await _storage.readUserName();
-    _status = hasSession
-        ? AuthStatus.authenticated
-        : AuthStatus.unauthenticated;
+  /// Clears the last error message (for example when switching between the
+  /// login and register forms).
+  void clearError() {
+    if (_error == null) return;
+    _error = null;
     notifyListeners();
   }
 
-  Future<bool> signInWithGoogle() async {
+  Future<void> bootstrap() async {
+    try {
+      await _repository.restoreToken();
+      final hasSession = await _repository.hasStoredSession();
+      _userName = await _storage.readUserName();
+      _status = hasSession
+          ? AuthStatus.authenticated
+          : AuthStatus.unauthenticated;
+    } catch (_) {
+      // A broken or unreadable secure storage must never trap the user on the
+      // splash screen; treat it as a signed-out session.
+      _status = AuthStatus.unauthenticated;
+    }
+    notifyListeners();
+  }
+
+  Future<bool> signInWithGoogle() => _run(_repository.signInWithGoogle);
+
+  Future<bool> signInWithEmail({
+    required String email,
+    required String password,
+  }) =>
+      _run(() => _repository.signInWithEmail(email: email, password: password));
+
+  Future<bool> register({
+    required String email,
+    required String password,
+    required String name,
+  }) => _run(
+    () => _repository.registerWithEmail(
+      email: email,
+      password: password,
+      name: name,
+    ),
+  );
+
+  Future<bool> _run(Future<AuthResult> Function() action) async {
     _busy = true;
     _error = null;
     notifyListeners();
 
     try {
-      final result = await _repository.signInWithGoogle();
-      _userName = result?.user.name;
+      final result = await action();
+      _userName = result.user.name;
       _status = AuthStatus.authenticated;
       return true;
     } on ApiException catch (error) {

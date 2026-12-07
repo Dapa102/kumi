@@ -25,23 +25,34 @@ class AchievementTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
-          color: earned ? AppColors.foxCream : AppColors.surfaceAlt,
+          color: earned ? AppColors.claySoft : AppColors.surfaceAlt,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(
             color: earned
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : AppColors.secondary.withValues(alpha: 0.08),
+                ? AppColors.primary.withValues(alpha: 0.30)
+                : AppColors.outline,
           ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              earned ? _icon : Icons.lock_outline_rounded,
-              size: 30,
-              color: earned ? AppColors.primary : AppColors.muted,
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: earned
+                    ? AppColors.surfaceAlt
+                    : AppColors.surface.withValues(alpha: 0.6),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                earned ? _icon : Icons.lock_outline_rounded,
+                size: 22,
+                color: earned ? AppColors.primary : AppColors.muted,
+              ),
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               achievement.name,
               textAlign: TextAlign.center,

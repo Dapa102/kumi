@@ -128,7 +128,8 @@ class TasksController extends ChangeNotifier {
       if (error.isUnauthorized) await _auth.handleExpiredSession();
       _error = error.message;
       notifyListeners();
-      return null;
+      // Let the form surface server-side field errors (for example due_time).
+      rethrow;
     } on NetworkException catch (error) {
       _error = error.message;
       notifyListeners();

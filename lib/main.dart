@@ -129,8 +129,16 @@ class _KumiAppState extends State<KumiApp> {
 
   Future<void> _bootstrap() async {
     final started = DateTime.now();
-    await _authController.bootstrap();
-    await _notifications.initialize();
+    try {
+      await _authController.bootstrap();
+    } catch (_) {
+      // Guarded again in the controller, but bootstrap must never hang.
+    }
+    try {
+      await _notifications.initialize();
+    } catch (_) {
+      // Reminders are best effort; the app still works without them.
+    }
 
     final elapsed = DateTime.now().difference(started);
     if (elapsed < AppConfig.splashMinimumDuration) {

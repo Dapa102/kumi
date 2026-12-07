@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/models/models.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../shared/widgets/achievement_sheet.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/task_card.dart';
@@ -43,7 +44,6 @@ class _TasksScreenState extends State<TasksScreen> {
     final saved = await showModalBottomSheet<TaskItem>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) => TaskFormSheet(task: task),
     );
     if (saved != null && mounted) {
@@ -90,42 +90,7 @@ class _TasksScreenState extends State<TasksScreen> {
     if (!mounted || gamification == null) return;
 
     for (final achievement in gamification.newAchievements) {
-      await showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.sm,
-            AppSpacing.xl,
-            AppSpacing.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.military_tech_rounded,
-                size: 56,
-                color: AppColors.primary,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Badge baru: ${achievement.name}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                achievement.description,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: AppColors.muted),
-              ),
-            ],
-          ),
-        ),
-      );
+      await showAchievementSheet(context, achievement);
     }
   }
 
@@ -165,51 +130,20 @@ class _TasksScreenState extends State<TasksScreen> {
                 children: [
                   Text(
                     'Tugas',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(AppRadius.button),
-                      border: Border.all(
-                        color: AppColors.secondary.withValues(alpha: 0.1),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Hari sebelumnya',
-                          onPressed: () => controller.shiftDate(-1),
-                          icon: const Icon(Icons.chevron_left_rounded),
-                        ),
-                        Expanded(
-                          child: TextButton(
-                            onPressed: _pickDate,
-                            child: Text(
-                              isToday
-                                  ? 'Hari ini, ${DateFormat('d MMM', 'id_ID').format(controller.selectedDate)}'
-                                  : DateFormat(
-                                      'd MMM yyyy',
-                                      'id_ID',
-                                    ).format(controller.selectedDate),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Hari berikutnya',
-                          onPressed: () => controller.shiftDate(1),
-                          icon: const Icon(Icons.chevron_right_rounded),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Atur harimu, satu langkah kecil.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _DateSelector(
+                    date: controller.selectedDate,
+                    isToday: isToday,
+                    onPrevious: () => controller.shiftDate(-1),
+                    onNext: () => controller.shiftDate(1),
+                    onPick: _pickDate,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Wrap(
@@ -246,23 +180,31 @@ class _TasksScreenState extends State<TasksScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         tooltip: 'Tambah tugas',
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        child: const Icon(Icons.add_rounded),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Tugas baru'),
       ),
     );
   }
 
   Widget _buildList(TasksController controller) {
     if (controller.loading && controller.tasks.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(
+            height: 220,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
     }
 
     if (controller.error != null && controller.tasks.isEmpty) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
           ErrorRetry(message: controller.error!, onRetry: controller.load),
@@ -272,6 +214,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
     if (controller.tasks.isEmpty) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
           EmptyState(
@@ -285,6 +228,7 @@ class _TasksScreenState extends State<TasksScreen> {
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenPadding,
         0,
@@ -362,13 +306,79 @@ class _TasksScreenState extends State<TasksScreen> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       decoration: BoxDecoration(
         color: (alignEnd ? AppColors.danger : AppColors.accent).withValues(
-          alpha: 0.12,
+          alpha: 0.10,
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Icon(
         alignEnd ? Icons.delete_outline_rounded : Icons.check_rounded,
         color: alignEnd ? AppColors.danger : AppColors.accent,
+      ),
+    );
+  }
+}
+
+class _DateSelector extends StatelessWidget {
+  const _DateSelector({
+    required this.date,
+    required this.isToday,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPick,
+  });
+
+  final DateTime date;
+  final bool isToday;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        border: Border.all(color: AppColors.outline),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Hari sebelumnya',
+            onPressed: onPrevious,
+            icon: const Icon(Icons.chevron_left_rounded),
+            color: AppColors.muted,
+          ),
+          Expanded(
+            child: TextButton(
+              onPressed: onPick,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    size: 15,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    isToday
+                        ? 'Hari ini, ${DateFormat('d MMM', 'id_ID').format(date)}'
+                        : DateFormat('EEE, d MMM', 'id_ID').format(date),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hari berikutnya',
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right_rounded),
+            color: AppColors.muted,
+          ),
+        ],
       ),
     );
   }
@@ -392,15 +402,15 @@ class _FilterChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onSelected(),
       showCheckmark: false,
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
+      selectedColor: AppColors.claySoft,
       labelStyle: TextStyle(
         color: selected ? AppColors.primaryDark : AppColors.secondary,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
       ),
       side: BorderSide(
         color: selected
-            ? AppColors.primary.withValues(alpha: 0.4)
-            : AppColors.secondary.withValues(alpha: 0.1),
+            ? AppColors.primary.withValues(alpha: 0.35)
+            : AppColors.outline,
       ),
     );
   }

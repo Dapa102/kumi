@@ -18,6 +18,7 @@ class HomeController extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   bool _celebrating = false;
+  bool _disposed = false;
 
   UserProfile? get profile => _profile;
   List<TaskItem> get tasks => _tasks;
@@ -35,10 +36,20 @@ class HomeController extends ChangeNotifier {
     return pending.take(3).toList();
   }
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> load() async {
     _loading = true;
     _error = null;
-    notifyListeners();
+    _notify();
 
     try {
       final today = DateTime.now();
@@ -58,23 +69,23 @@ class HomeController extends ChangeNotifier {
       _error = error.message;
     } finally {
       _loading = false;
-      notifyListeners();
+      _notify();
     }
   }
 
   Future<void> tapMascot() async {
-    final context = _resolveContext();
+    final dialogContext = _resolveContext();
     try {
       final dialog = await _repository.fetchDialog(
-        context: context,
+        context: dialogContext,
         excludeId: _lastDialogId,
       );
       _lastDialogId = dialog.id;
       _dialogText = dialog.text;
     } catch (_) {
-      _dialogText = _fallbackDialog(context);
+      _dialogText = _fallbackDialog(dialogContext);
     }
-    notifyListeners();
+    _notify();
   }
 
   String _resolveContext() {
@@ -86,8 +97,8 @@ class HomeController extends ChangeNotifier {
     return 'night';
   }
 
-  String _fallbackDialog(String context) {
-    switch (context) {
+  String _fallbackDialog(String dialogContext) {
+    switch (dialogContext) {
       case 'morning':
         return 'Selamat pagi! Hari ini kita mulai pelan-pelan, ya.';
       case 'afternoon':
@@ -104,44 +115,71 @@ class HomeController extends ChangeNotifier {
   Future<GamificationResult?> toggleTask(TaskItem task) async {
     try {
       final result = await _repository.toggleComplete(task.id);
+      final wasCompleted = task.isCompleted;
+      final nowCompleted = result.task.isCompleted;
+
       _tasks = _tasks
           .map((item) => item.id == task.id ? result.task : item)
           .toList();
-      _profile = _profile == null
-          ? null
-          : UserProfile(
-              id: _profile!.id,
-              email: _profile!.email,
-              name: _profile!.name,
-              pictureUrl: _profile!.pictureUrl,
-              currentStreak: result.gamification.currentStreak,
-              lastCompletedDate: _profile!.lastCompletedDate,
-              totalTasks: _profile!.totalTasks,
-              completedTasks: _profile!.completedTasks,
-              completedToday: todayCompleted,
-              completionRate: _profile!.completionRate,
-            );
+      _profile = _withUpdatedStats(
+        result.gamification,
+        wasCompleted: wasCompleted,
+        nowCompleted: nowCompleted,
+      );
 
-      if (result.task.isCompleted) {
+      if (nowCompleted && !wasCompleted) {
+        // Keep the celebration context alive until the mascot has answered.
         _celebrating = true;
         _dialogText = null;
-        notifyListeners();
+        _notify();
         await Future<void>.delayed(const Duration(milliseconds: 1600));
-        _celebrating = false;
         await tapMascot();
+        _celebrating = false;
+        _notify();
       } else {
-        notifyListeners();
+        _notify();
       }
       return result.gamification;
     } on ApiException catch (error) {
       if (error.isUnauthorized) await _auth.handleExpiredSession();
       _error = error.message;
-      notifyListeners();
+      _notify();
       return null;
     } on NetworkException catch (error) {
       _error = error.message;
-      notifyListeners();
+      _notify();
       return null;
     }
+  }
+
+  UserProfile? _withUpdatedStats(
+    GamificationResult gamification, {
+    required bool wasCompleted,
+    required bool nowCompleted,
+  }) {
+    final current = _profile;
+    if (current == null) return null;
+
+    final delta = wasCompleted == nowCompleted ? 0 : (nowCompleted ? 1 : -1);
+    final completedTasks = (current.completedTasks + delta)
+        .clamp(0, 1 << 30)
+        .toInt();
+
+    return UserProfile(
+      id: current.id,
+      email: current.email,
+      name: current.name,
+      pictureUrl: current.pictureUrl,
+      currentStreak: gamification.currentStreak,
+      lastCompletedDate: nowCompleted
+          ? DateTime.now()
+          : current.lastCompletedDate,
+      totalTasks: current.totalTasks,
+      completedTasks: completedTasks,
+      completedToday: todayCompleted,
+      completionRate: current.totalTasks == 0
+          ? 0
+          : completedTasks / current.totalTasks,
+    );
   }
 }

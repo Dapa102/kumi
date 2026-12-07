@@ -11,6 +11,8 @@ import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/task_card.dart';
 import '../../../shared/widgets/kumi_mascot.dart';
 import '../../../shared/widgets/kumi_speech_bubble.dart';
+import '../../../shared/widgets/achievement_sheet.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import 'home_controller.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -39,43 +41,16 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || gamification == null) return;
 
     for (final achievement in gamification.newAchievements) {
-      await showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.sm,
-            AppSpacing.xl,
-            AppSpacing.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.military_tech_rounded,
-                size: 56,
-                color: AppColors.primary,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Badge baru: ${achievement.name}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                achievement.description,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: AppColors.muted),
-              ),
-            ],
-          ),
-        ),
-      );
+      await showAchievementSheet(context, achievement);
     }
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'Selamat pagi';
+    if (hour >= 12 && hour < 18) return 'Selamat siang';
+    if (hour >= 18 && hour < 22) return 'Selamat malam';
+    return 'Halo';
   }
 
   @override
@@ -83,12 +58,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final controller = context.watch<HomeController>();
     final profile = controller.profile;
     final now = DateTime.now();
+    final firstName = (profile?.name.trim().isNotEmpty ?? false)
+        ? profile!.name.trim().split(' ').first
+        : 'teman';
 
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: controller.load,
           child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screenPadding,
               AppSpacing.lg,
@@ -103,14 +82,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hai, ${profile?.name.split(' ').first ?? 'teman'}',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                          '${_greeting()}, $firstName',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           DateFormat('EEEE, d MMMM', 'id_ID').format(now),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.muted),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
@@ -118,23 +96,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   IconButton(
                     tooltip: 'Profil',
                     onPressed: () => context.go('/profile'),
-                    icon: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: AppColors.foxCream,
-                      backgroundImage: profile?.pictureUrl != null
-                          ? NetworkImage(profile!.pictureUrl!)
-                          : null,
-                      child: profile?.pictureUrl == null
-                          ? Text(
-                              (profile?.name.isNotEmpty ?? false)
-                                  ? profile!.name[0].toUpperCase()
-                                  : 'K',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            )
-                          : null,
+                    icon: UserAvatar(
+                      name: profile?.name ?? 'K',
+                      pictureUrl: profile?.pictureUrl,
+                      radius: 20,
                     ),
                   ),
                 ],
@@ -168,8 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(
                     'Jadwal berikutnya',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   TextButton(
                     onPressed: () => context.go('/tasks'),

@@ -11,15 +11,119 @@ class AuthRepository {
   final ApiClient _api;
   final TokenStorage _storage;
 
+  Future<void>? _googleInitialization;
+  bool _googleReady = false;
+
+  /// `GoogleSignIn.initialize()` must be called exactly once. Later calls
+  /// reuse the same future instead of re-initializing the plugin.
+  Future<void> _ensureGoogleInitialized() async {
+    if (_googleReady) return;
+    final pending = _googleInitialization ??= GoogleSignIn.instance.initialize(
+      serverClientId: AppConfig.googleClientId,
+    );
+    try {
+      await pending;
+      _googleReady = true;
+    } catch (_) {
+      _googleInitialization = null;
+      rethrow;
+    }
+  }
+
   Future<bool> hasStoredSession() async {
     final token = await _storage.readToken();
     return token != null && token.isNotEmpty;
   }
 
-  Future<AuthResult?> signInWithGoogle() async {
-    final googleSignIn = GoogleSignIn.instance;
-    await googleSignIn.initialize(serverClientId: AppConfig.googleClientId);
+  Future<AuthResult> registerWithEmail({
+    required String email,
+    required String password,
+    required String name,
+  }) async {
+    final AuthResult result;
+    if (AppConfig.useGraphQl) {
+      final data = await _api.graphql(
+        '''
+        mutation RegisterWithPassword(\$email: String!, \$password: String!, \$name: String!) {
+          registerWithPassword(email: \$email, password: \$password, name: \$name) {
+            accessToken
+            tokenType
+            expiresIn
+            isNewUser
+            user {
+              id
+              email
+              name
+              pictureUrl
+              currentStreak
+              createdAt
+            }
+          }
+        }
+        ''',
+        variables: {'email': email, 'password': password, 'name': name},
+      );
+      result = AuthResult.fromJson(
+        _snake(data['registerWithPassword'] as Map<String, dynamic>),
+      );
+    } else {
+      final response = await _api.post(
+        '/api/v1/auth/register',
+        body: {'email': email, 'password': password, 'name': name},
+      );
+      result = AuthResult.fromJson(response as Map<String, dynamic>);
+    }
 
+    await _storeSession(result);
+    return result;
+  }
+
+  Future<AuthResult> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final AuthResult result;
+    if (AppConfig.useGraphQl) {
+      final data = await _api.graphql(
+        '''
+        mutation LoginWithPassword(\$email: String!, \$password: String!) {
+          loginWithPassword(email: \$email, password: \$password) {
+            accessToken
+            tokenType
+            expiresIn
+            isNewUser
+            user {
+              id
+              email
+              name
+              pictureUrl
+              currentStreak
+              createdAt
+            }
+          }
+        }
+        ''',
+        variables: {'email': email, 'password': password},
+      );
+      result = AuthResult.fromJson(
+        _snake(data['loginWithPassword'] as Map<String, dynamic>),
+      );
+    } else {
+      final response = await _api.post(
+        '/api/v1/auth/login',
+        body: {'email': email, 'password': password},
+      );
+      result = AuthResult.fromJson(response as Map<String, dynamic>);
+    }
+
+    await _storeSession(result);
+    return result;
+  }
+
+  Future<AuthResult> signInWithGoogle() async {
+    await _ensureGoogleInitialized();
+
+    final googleSignIn = GoogleSignIn.instance;
     final account = await googleSignIn.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) {
@@ -60,10 +164,14 @@ class AuthRepository {
       result = AuthResult.fromJson(response as Map<String, dynamic>);
     }
 
+    await _storeSession(result);
+    return result;
+  }
+
+  Future<void> _storeSession(AuthResult result) async {
     await _storage.saveToken(result.accessToken);
     await _storage.saveUserName(result.user.name);
     _api.setToken(result.accessToken);
-    return result;
   }
 
   Future<void> restoreToken() async {
@@ -72,10 +180,12 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    try {
-      await GoogleSignIn.instance.signOut();
-    } catch (_) {
-      // Ignore: local session cleanup must always succeed.
+    if (_googleReady) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Ignore: local session cleanup must always succeed.
+      }
     }
     await _storage.clear();
     _api.setToken(null);

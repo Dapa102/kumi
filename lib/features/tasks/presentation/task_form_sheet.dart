@@ -69,6 +69,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
         time.hour,
         time.minute,
       );
+      _fieldErrors = Map.of(_fieldErrors)..remove('due_time');
     });
   }
 
@@ -129,10 +130,40 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                _isEditing ? 'Edit tugas' : 'Tugas baru',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AppColors.claySoft,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      _isEditing
+                          ? Icons.edit_note_rounded
+                          : Icons.playlist_add_rounded,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isEditing ? 'Edit tugas' : 'Tugas baru',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          'Isi detail singkat, sisanya Kumi yang ingatkan.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
@@ -143,6 +174,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                   labelText: 'Judul *',
                   hintText: 'Misal: Revisi Bab 3',
                   errorText: _fieldErrors['title'],
+                  counterText: '',
                 ),
                 validator: (value) {
                   final text = value?.trim() ?? '';
@@ -151,7 +183,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                   return null;
                 },
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 3,
@@ -160,12 +192,13 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                   labelText: 'Deskripsi',
                   alignLabelWithHint: true,
                   errorText: _fieldErrors['description'],
+                  counterText: '',
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               InkWell(
                 onTap: _pickDateTime,
-                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderRadius: BorderRadius.circular(AppRadius.input),
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: 'Tenggat *',
@@ -173,23 +206,37 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                     suffixIcon: const Icon(
                       Icons.calendar_today_rounded,
                       size: 18,
+                      color: AppColors.muted,
                     ),
                   ),
                   child: Text(
                     DateFormat('d MMM yyyy, HH.mm', 'id_ID').format(_dueTime),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
               ),
               if (isPast)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    'Tenggat sudah lewat. Pastikan ini memang disengaja.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.warning),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          'Tenggat ini sudah lewat. Kamu masih bisa menyimpannya.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.warning),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
                   const Icon(
@@ -200,18 +247,40 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     'Pengingat 15 menit sebelum tenggat',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.muted),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.md),
-                  child: Text(
-                    _error!,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.danger),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.danger),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
@@ -221,7 +290,10 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Text('Simpan'),
               ),

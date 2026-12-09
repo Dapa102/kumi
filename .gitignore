@@ -6,6 +6,12 @@
 **/.env.*
 !**/.env.example
 
+# Android signing material (keystore, base64 export, key.properties)
+*.jks
+*.keystore
+keystore*.b64
+android/key.properties
+
 # Python
 __pycache__/
 *.py[cod]

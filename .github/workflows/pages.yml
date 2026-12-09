@@ -17,6 +17,9 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  CUSTOM_DOMAIN: dbluesc.site
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,20 +29,36 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check whether Pages is enabled
+      - name: Ensure Pages is enabled
         id: pages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          status=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "${{ github.api_url }}/repos/${{ github.repository }}/pages")
+          api="${{ github.api_url }}/repos/${{ github.repository }}/pages"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+
+          status=$(curl -s -o /dev/null -w "%{http_code}" "${auth[@]}" "$api")
+
+          if [ "$status" = "404" ]; then
+            echo "Pages belum aktif, mencoba mengaktifkan..."
+            code=$(curl -s -o /tmp/pages-create.json -w "%{http_code}" -X POST "${auth[@]}" \
+              -H "Content-Type: application/json" \
+              -d '{"build_type":"workflow"}' "$api")
+            if [ "$code" = "201" ] || [ "$code" = "409" ]; then
+              status=200
+            else
+              echo "::warning title=Tidak bisa mengaktifkan Pages otomatis::HTTP $code. Buka Settings → Pages → Source: GitHub Actions, lalu jalankan ulang workflow ini."
+            fi
+          fi
+
           if [ "$status" = "200" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
+            # Pasang custom domain bila belum ada. Aman diulang.
+            curl -s -o /dev/null -X PUT "${auth[@]}" \
+              -H "Content-Type: application/json" \
+              -d "{\"cname\":\"$CUSTOM_DOMAIN\",\"build_type\":\"workflow\"}" "$api" || true
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=GitHub Pages belum aktif::Buka Settings → Pages → Build and deployment → Source: GitHub Actions, lalu jalankan ulang workflow ini."
           fi
 
       - name: Configure Pages

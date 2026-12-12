@@ -2,8 +2,10 @@
 
 from sqlalchemy import select
 
+from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import Achievement, KumiDialog
+from app.services import admin as admin_service
 
 ACHIEVEMENTS = [
     (
@@ -63,6 +65,24 @@ def seed() -> None:
         db.commit()
 
 
+def seed_admin() -> None:
+    """Create or promote the bootstrap admin configured via environment.
+
+    This runs independently of ``AUTO_SEED`` so a production deployment always
+    has the configured operations account available.
+    """
+    if not settings.admin_email or not settings.admin_password:
+        return
+    with SessionLocal() as db:
+        admin_service.ensure_admin_user(
+            db,
+            email=settings.admin_email,
+            password=settings.admin_password,
+            name=settings.admin_name,
+        )
+
+
 if __name__ == "__main__":
     seed()
+    seed_admin()
     print("Seed complete.")

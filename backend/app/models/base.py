@@ -8,6 +8,7 @@ from app.database import Base
 
 DIALOG_CONTEXTS = ("morning", "afternoon", "night", "task_done", "idle")
 CRITERIA_TYPES = ("total_completed", "streak")
+USER_ROLES = ("user", "admin")
 
 
 def utcnow() -> datetime:
@@ -25,5 +26,6 @@ __all__ = [
     "BigIntPK",
     "CRITERIA_TYPES",
     "DIALOG_CONTEXTS",
+    "USER_ROLES",
     "utcnow",
 ]

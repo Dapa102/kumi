@@ -1,6 +1,6 @@
 # Kumi — Aturan Repositori & Panduan Pengembangan
 
-**Versi:** 1.0
+**Versi:** 1.1
 **Berlaku untuk:** seluruh kontributor repositori Kumi
 
 ---
@@ -359,6 +359,30 @@ target-version = "py312"
 select = ["E", "F", "I", "UP", "B"]
 ```
 
+### 4.4 PHP / Laravel (`webapp/`)
+
+**Penamaan mengikuti konvensi Laravel:**
+
+| Entitas | Gaya | Contoh |
+|---|---|---|
+| Controller | `UpperCamelCase` + `Controller` | `Admin\UserController` |
+| Route name | `dot.case` | `admin.users.show` |
+| View | `snake_case.blade.php` | `resources/views/admin/users/index.blade.php` |
+| CSS | `kebab-case.css` | `public/css/admin.css` |
+| Method service | `lowerCamelCase` | `KumiApi::get()` |
+
+**Aturan:**
+
+- Controller admin hanya memanggil `App\Services\KumiApi`; tidak ada HTTP call
+  langsung ke FastAPI dari view atau model.
+- JWT admin tidak boleh ditulis ke localStorage, cookie yang dapat dibaca JS,
+  atau atribut HTML. Simpan pada sesi server (`session('admin_token')`).
+- Validasi form memakai `FormRequest`/`$request->validate()` sebelum memanggil API.
+- Semua form POST/PUT/PATCH/DELETE memakai `@csrf`.
+- Format dengan **Laravel Pint** (`./vendor/bin/pint`); jangan mencampur gaya
+  manual yang tidak lolos Pint.
+- Jangan commit `.env`, `vendor/`, `storage/`, atau `database/*.sqlite`.
+
 ---
 
 ## 5. Pengujian Otomatis
@@ -369,6 +393,7 @@ select = ["E", "F", "I", "UP", "B"]
 |---|---|---|
 | Unit (backend) | `pytest` | Service: streak, achievement, auth |
 | API (backend) | `pytest` + `TestClient` | Semua endpoint REST dan GraphQL dengan DB SQLite in-memory |
+| Feature web (Laravel) | `php artisan test` + `Http::fake` | Landing, login admin, CRUD admin tanpa API nyata |
 | Widget (Flutter) | `flutter_test` | Widget kunci: TaskCard, validasi form |
 | Repository (Flutter) | `flutter_test` + `MockClient` | Pemetaan GraphQL/REST dan error |
 | Manual | Checklist PRD | Alur end-to-end di perangkat |
@@ -651,6 +676,7 @@ Aturan: PR tidak boleh di-merge bila CI merah.
 | `docs/04-api-contract.md` | Kontrak API | Endpoint, field, atau status code berubah |
 | `docs/05-ui-ux-wireframe.md` | Wireframe & flow | Layar atau interaksi berubah |
 | `docs/06-repo-guidelines.md` | Aturan repo | Proses atau standar berubah |
+| `webapp/README.md` | Setup web Laravel | Route, konfigurasi, atau struktur web berubah |
 | `README.md` | Cara menjalankan | Perintah setup berubah |
 
 Aturan: **kode dan dokumen berubah dalam PR yang sama.** PR yang mengubah kontrak tanpa memperbarui dokumentasi ditolak.
@@ -660,7 +686,7 @@ Aturan: **kode dan dokumen berubah dalam PR yang sama.** PR yang mengubah kontra
 ## 9. Definition of Done (PR)
 
 1. Kode berjalan lokal dan sesuai acceptance criteria terkait.
-2. `flutter analyze` dan `pytest` lulus.
+2. `pytest`, `php artisan test`, `pint --test`, dan `flutter analyze` lulus.
 3. Tidak ada secret pada diff (`git diff --cached` diperiksa).
 4. Dokumentasi terkait diperbarui.
 5. Minimal satu reviewer menyetujui.
@@ -686,11 +712,17 @@ pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload
 pytest -q
 
+# Web Laravel
+cd webapp
+composer install
+php artisan test
+./vendor/bin/pint --test
+
 # Docker
 cd deploy
 cp .env.example .env
 docker compose up -d --build
-docker compose logs -f api
+docker compose logs -f api web
 docker compose down
 
 # Git

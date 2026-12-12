@@ -11,13 +11,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: AppColors.scaffoldGradient,
-          ),
-        ),
+        color: AppColors.surface,
         child: SafeArea(
           child: Center(
             child: Column(
@@ -71,21 +65,14 @@ class SplashScreen extends StatelessWidget {
 }
 
 class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.child});
+  const AppShell({super.key, required this.navigationShell});
 
-  final Widget child;
+  final StatefulNavigationShell navigationShell;
 
   @override
   Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    final index = switch (location) {
-      '/tasks' => 1,
-      '/profile' => 2,
-      _ => 0,
-    };
-
     return Scaffold(
-      body: child,
+      body: navigationShell,
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           color: AppColors.surfaceAlt,
@@ -94,16 +81,12 @@ class AppShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: NavigationBar(
-            selectedIndex: index,
+            selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: (value) {
-              switch (value) {
-                case 0:
-                  context.go('/home');
-                case 1:
-                  context.go('/tasks');
-                case 2:
-                  context.go('/profile');
-              }
+              navigationShell.goBranch(
+                value,
+                initialLocation: value == navigationShell.currentIndex,
+              );
             },
             destinations: const [
               NavigationDestination(

@@ -1,6 +1,7 @@
 # Kumi — API Contract & Specification (REST)
 
-**Versi:** 1.1
+**Versi:** 1.2
+**Tanggal:** 12 Desember 2026
 **Base URL (produksi):** `https://api.example.com`
 **Base URL (lokal):** `http://127.0.0.1:8000`
 **Prefix REST:** `/api/v1`
@@ -11,6 +12,8 @@
 > Dokumen ini mendeskripsikan REST API yang tetap didukung sebagai fallback dan
 > integrasi. Aplikasi Flutter memakai GraphQL secara default (`USE_GRAPHQL=true`).
 > Kedua transport memakai service layer, JWT, timezone, dan kode error yang sama.
+> Referensi paling lengkap dan terbaru (termasuk admin) ada di
+> [`docs/13-api-reference.md`](13-api-reference.md).
 
 
 ---
@@ -61,9 +64,11 @@ menjadi `ApiException` yang sama.
 | 401 | `INVALID_CREDENTIALS` | Email/password salah saat login |
 | 401 | `TOKEN_EXPIRED` | JWT lokal kedaluwarsa |
 | 401 | `UNAUTHORIZED` | Header Authorization hilang/tidak valid |
-| 403 | `FORBIDDEN` | Resource bukan milik pengguna (dipakai terbatas; umumnya 404) |
+| 403 | `FORBIDDEN` | Bukan admin atau perubahan admin tidak diizinkan |
+| 403 | `ACCOUNT_DISABLED` | Akun dinonaktifkan admin |
 | 404 | `NOT_FOUND` | Resource tidak ada atau bukan milik pengguna |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email sudah dipakai akun lain |
+| 409 | `CONFLICT` | Duplikasi kode badge atau konflik data admin |
 | 422 | `VALIDATION_ERROR` | Body/parameter gagal validasi Pydantic |
 | 429 | `RATE_LIMITED` | Melebihi batas permintaan |
 | 500 | `INTERNAL_ERROR` | Kesalahan tak terduga |
@@ -96,6 +101,10 @@ Respons daftar selalu memuat `items` dan `total`:
 
 Semua resource di-scope per pengguna. Backend mengambil `user_id` dari klaim `sub` JWT dan **selalu** menambahkan filter `user_id = current_user.id`. Resource milik pengguna lain menghasilkan `404`, bukan `403`, agar keberadaannya tidak bocor.
 
+Setiap request juga membaca ulang `role` dan `is_active` dari database. Endpoint
+`/api/v1/admin/**` wajib `role = admin`; akun nonaktif ditolak
+`403 ACCOUNT_DISABLED`.
+
 ---
 
 ## 2. Ringkasan Endpoint
@@ -117,6 +126,23 @@ Semua resource di-scope per pengguna. Backend mengambil `user_id` dari klaim `su
 | 12 | GET | `/api/v1/kumi/dialog` | Yes | Dialog maskot sesuai konteks |
 | 13 | GET | `/api/v1/achievements` | Yes | Daftar badge + status diraih |
 | 14 | GET | `/health` | No | Health check (API + DB) |
+
+**Admin (REST only, wajib `role = admin`):**
+
+| Method | Path | Deskripsi |
+|---|---|---|
+| GET | `/api/v1/admin/overview` | Statistik platform |
+| GET | `/api/v1/admin/users` | Cari/filter/paginasi pengguna |
+| GET | `/api/v1/admin/users/{id}` | Detail pengguna + tugas terbaru |
+| PATCH | `/api/v1/admin/users/{id}` | Ubah `role`/`is_active` |
+| GET | `/api/v1/admin/tasks` | Cari/filter/paginasi seluruh tugas |
+| DELETE | `/api/v1/admin/tasks/{id}` | Hapus tugas |
+| GET/POST | `/api/v1/admin/achievements` | Daftar/tambah badge |
+| PUT/DELETE | `/api/v1/admin/achievements/{id}` | Ubah/hapus badge |
+| GET/POST | `/api/v1/admin/dialogs` | Daftar/tambah dialog |
+| PUT/DELETE | `/api/v1/admin/dialogs/{id}` | Ubah/hapus dialog |
+
+Kontrak rinci admin ada di [`docs/13-api-reference.md` §3.15](13-api-reference.md).
 
 ---
 
@@ -846,5 +872,7 @@ Alur REST fallback (`USE_GRAPHQL=false`):
 - JWT lokal tidak boleh dicatat pada log (redaksi header `Authorization`).
 - Semua query wajib menyertakan filter `user_id` dari token, bukan dari body/query.
 - Endpoint auth dibatasi rate limit untuk mencegah *token stuffing*.
+- Endpoint admin memakai dependency `get_current_admin` dan menolak akun nonaktif.
+- Kredensial admin awal hanya berasal dari environment, tidak dari UI/repositori.
 - `/docs` dan `/redoc` dinonaktifkan di produksi.
 - Pesan error tidak boleh membocorkan detail internal (stack trace, SQL).

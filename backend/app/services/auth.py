@@ -4,9 +4,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.models import User, utcnow
 from app.schemas import AuthResponse, UserPublic
 from app.services.errors import (
+    AccountDisabledError,
     EmailAlreadyRegisteredError,
     EmailNotVerifiedError,
     InvalidCredentialsError,
@@ -20,6 +21,11 @@ from app.services.security import (
     verify_google_token,
     verify_password,
 )
+
+
+def _ensure_active(user: User) -> None:
+    if not user.is_active:
+        raise AccountDisabledError()
 
 
 def _auth_response(user: User, *, is_new_user: bool) -> AuthResponse:
@@ -42,6 +48,7 @@ def register_with_password(db: Session, *, email: str, name: str, password: str)
         email=email,
         name=name,
         password_hash=hash_password(password),
+        last_login_at=utcnow(),
     )
     db.add(user)
     try:
@@ -60,6 +67,11 @@ def login_with_password(db: Session, *, email: str, password: str) -> AuthRespon
         raise InvalidCredentialsError()
     if not verify_password(password, user.password_hash):
         raise InvalidCredentialsError()
+    _ensure_active(user)
+
+    user.last_login_at = utcnow()
+    db.commit()
+    db.refresh(user)
     return _auth_response(user, is_new_user=False)
 
 
@@ -92,10 +104,12 @@ def login_with_google(db: Session, id_token: str) -> AuthResponse:
         )
         db.add(user)
     else:
+        _ensure_active(user)
         # Keep the name the user may have edited; refresh contact data from Google.
         user.email = info.email
         user.picture_url = info.picture_url
 
+    user.last_login_at = utcnow()
     try:
         db.commit()
     except IntegrityError as exc:

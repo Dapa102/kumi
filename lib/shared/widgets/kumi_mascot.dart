@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
 
@@ -66,6 +67,7 @@ class _KumiMascotState extends State<KumiMascot> with TickerProviderStateMixin {
   }
 
   void _handleTap() {
+    HapticFeedback.selectionClick();
     if (!MediaQuery.disableAnimationsOf(context)) {
       _tapController.forward(from: 0);
     }

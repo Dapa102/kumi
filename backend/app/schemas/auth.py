@@ -41,6 +41,8 @@ class UserPublic(ORMModel):
     email: EmailStr
     name: str
     picture_url: str | None = None
+    role: str = "user"
+    is_active: bool = True
     current_streak: int
     created_at: UtcDateTime
 

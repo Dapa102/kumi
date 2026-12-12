@@ -22,12 +22,16 @@ class TasksController extends ChangeNotifier {
   List<TaskItem> _tasks = const [];
   bool _loading = false;
   String? _error;
+  DateTime? _loadedAt;
+
+  static const _cacheTtl = Duration(seconds: 30);
 
   DateTime get selectedDate => _selectedDate;
   String get statusFilter => _statusFilter;
   List<TaskItem> get tasks => _tasks;
   bool get loading => _loading;
   String? get error => _error;
+  bool get hasData => _loadedAt != null;
 
   List<TaskItem> get pendingTasks =>
       _tasks.where((task) => !task.isCompleted).toList();
@@ -36,7 +40,7 @@ class TasksController extends ChangeNotifier {
 
   void setDate(DateTime date) {
     _selectedDate = DateTime(date.year, date.month, date.day);
-    load();
+    load(force: true);
   }
 
   void shiftDate(int days) {
@@ -46,10 +50,16 @@ class TasksController extends ChangeNotifier {
   void setStatusFilter(String value) {
     if (_statusFilter == value) return;
     _statusFilter = value;
-    load();
+    load(force: true);
   }
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
+    if (!force &&
+        _loadedAt != null &&
+        DateTime.now().difference(_loadedAt!) < _cacheTtl) {
+      return;
+    }
+
     _loading = true;
     _error = null;
     notifyListeners();
@@ -59,6 +69,7 @@ class TasksController extends ChangeNotifier {
         date: _selectedDate,
         status: _statusFilter,
       );
+      _loadedAt = DateTime.now();
     } on ApiException catch (error) {
       if (error.isUnauthorized) {
         await _auth.handleExpiredSession();
@@ -138,18 +149,23 @@ class TasksController extends ChangeNotifier {
   }
 
   Future<bool> deleteTask(TaskItem task) async {
+    final previousTasks = _tasks;
+    _tasks = _tasks.where((item) => item.id != task.id).toList();
+    _error = null;
+    notifyListeners();
+
     try {
       await _repository.deleteTask(task.id);
-      _tasks = _tasks.where((item) => item.id != task.id).toList();
       await _notifications.cancelTaskReminder(task.id);
-      notifyListeners();
       return true;
     } on ApiException catch (error) {
+      _tasks = previousTasks;
       if (error.isUnauthorized) await _auth.handleExpiredSession();
       _error = error.message;
       notifyListeners();
       return false;
     } on NetworkException catch (error) {
+      _tasks = previousTasks;
       _error = error.message;
       notifyListeners();
       return false;
@@ -157,6 +173,20 @@ class TasksController extends ChangeNotifier {
   }
 
   Future<GamificationResult?> toggleTask(TaskItem task) async {
+    final previousTasks = _tasks;
+    final wasCompleted = task.isCompleted;
+    final optimistic = task.copyWith(
+      isCompleted: !wasCompleted,
+      completedAt: wasCompleted ? null : DateTime.now(),
+      clearCompletedAt: wasCompleted,
+    );
+
+    _tasks = _tasks
+        .map((item) => item.id == task.id ? optimistic : item)
+        .toList();
+    _error = null;
+    notifyListeners();
+
     try {
       final result = await _repository.toggleComplete(task.id);
       _tasks = _tasks
@@ -172,11 +202,13 @@ class TasksController extends ChangeNotifier {
       notifyListeners();
       return result.gamification;
     } on ApiException catch (error) {
+      _tasks = previousTasks;
       if (error.isUnauthorized) await _auth.handleExpiredSession();
       _error = error.message;
       notifyListeners();
       return null;
     } on NetworkException catch (error) {
+      _tasks = previousTasks;
       _error = error.message;
       notifyListeners();
       return null;

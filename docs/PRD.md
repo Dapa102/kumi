@@ -1,16 +1,16 @@
 # Product Requirements Document (PRD)
 
-## Kumi MVP v1.0 — Aplikasi Daily Companion Berbasis Mobile
+## Kumi MVP v1.1 — Aplikasi Daily Companion Berbasis Mobile + Web Admin
 
 | Atribut | Keterangan |
 |---|---|
 | **ID Dokumen** | KUMI-PRD-001 |
-| **Versi** | 1.0 |
-| **Tanggal** | 25 Oktober 2026 |
-| **Status** | Draft baseline MVP; siap untuk reviu teknis dan UAT |
+| **Versi** | 1.1 |
+| **Tanggal** | 12 Desember 2026 |
+| **Status** | Draft baseline MVP + konsol admin; siap untuk reviu teknis dan UAT |
 | **Pemilik Produk** | Tim Produk Kumi |
 | **Target Rilis** | MVP v1.0.0 (demo akademik) |
-| **Platform** | Android (utama), iOS (sekunder) |
+| **Platform** | Android (utama), iOS (sekunder), Web (landing page + admin) |
 | **Bahasa Antarmuka** | Indonesia |
 | **Menggantikan** | Bagian II pada `.projectmem/reference/01-brd-prd.md` |
 | **Dokumen Induk** | `docs/BRD.md` |
@@ -23,6 +23,7 @@
 | Versi | Tanggal | Penulis | Perubahan | Status |
 |---|---|---|---|---|
 | 1.0 | 25 Okt 2026 | Tim Produk Kumi | Dokumen awal: visi, persona, journey, functional requirements, layar, data/API, NFR, rencana rilis, QA, dan status implementasi | Draft |
+| 1.1 | 12 Des 2026 | Tim Produk Kumi | Menambahkan Laravel sebagai web publik (landing + admin), login email/kata sandi, peran & status akun, endpoint admin, serta memperbarui NFR, QA, dan risiko | Draft |
 
 ## Persetujuan
 
@@ -43,18 +44,20 @@ Menjadi pendamping harian yang membuat pengelolaan tugas terasa ringan, hangat, 
 
 ### 1.2 Ringkasan
 
-Kumi adalah aplikasi Flutter yang berkomunikasi dengan API FastAPI hibrida (GraphQL utama, REST fallback). Pengguna masuk dengan akun Google, mengelola tugas harian, menerima notifikasi lokal, dan berinteraksi dengan maskot rubah bernama Kumi. Backend menyimpan data pada MariaDB dan mengembalikan dialog kontekstual berdasarkan waktu serta status tugas.
+Kumi adalah aplikasi Flutter yang berkomunikasi dengan API FastAPI hibrida (GraphQL utama, REST fallback). Pengguna masuk dengan akun Google atau email/kata sandi, mengelola tugas harian, menerima notifikasi lokal, dan berinteraksi dengan maskot rubah bernama Kumi. Backend menyimpan data pada MariaDB dan mengembalikan dialog kontekstual berdasarkan waktu serta status tugas. Situs publik dan konsol admin disajikan oleh aplikasi Laravel (`webapp/`) yang memanggil API dari sisi server.
 
 MVP mencakup:
 
-- Autentikasi Google dan sesi JWT lokal.
+- Autentikasi Google dan email/kata sandi dengan sesi JWT lokal.
 - CRUD tugas dengan tenggat, filter tanggal, dan status.
 - Home yang menampilkan prioritas hari ini, progres, dan maskot.
 - Notifikasi lokal 15 menit sebelum tenggat.
 - Streak dan enam badge pencapaian.
 - Profil, edit nama, dan grid pencapaian.
 - Dialog maskot berbasis konteks dengan fallback offline.
-- Deployment publik melalui Caddy dan HTTPS otomatis.
+- Landing page resmi dan konsol admin berbasis Laravel (`webapp/`).
+- Konsol admin: statistik, pengguna, tugas, badge, dan dialog.
+- Deployment publik melalui Caddy dan HTTPS otomatis (domain web + domain API).
 
 ### 1.3 Prinsip Produk
 
@@ -69,10 +72,11 @@ MVP mencakup:
 | Aspek | Ketentuan |
 |---|---|
 | Arsitektur | Client-server |
-| Frontend | Flutter (Dart), Material 3 |
-| Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic |
+| Frontend mobile | Flutter (Dart), Material 3 |
+| Backend API | FastAPI (Python 3.12), SQLAlchemy, Pydantic |
+| Web | Laravel 13 (PHP 8.3, Blade) untuk landing page + konsol admin |
 | Basis data | MariaDB 11.4 di produksi; SQLite untuk test lokal |
-| Autentikasi | Google Sign-In (ID Token) ditukar dengan JWT lokal HS256 |
+| Autentikasi | Google Sign-In (ID Token) atau email/kata sandi; hasilnya JWT lokal HS256; sesi admin disimpan server-side |
 | Infrastruktur | VPS, Docker Compose, Caddy reverse proxy, Let’s Encrypt |
 | Notifikasi | Lokal, dijadwalkan perangkat; tanpa push server |
 | Format API | GraphQL (utama) + REST fallback, JSON |
@@ -237,6 +241,21 @@ flowchart TD
 - Teks utama minimum 14 sp; caption 12 sp hanya untuk metadata.
 - Satu aksi utama per layar.
 
+### 5.4 Rute Web (Laravel)
+
+| Halaman | Rute | Akses | Status |
+|---|---|---|---|
+| Landing page | `/` | Publik | ✅ |
+| Login admin | `/admin/login` (GET/POST) | Publik | ✅ |
+| Logout admin | `/admin/logout` (POST) | Admin | ✅ |
+| Ringkasan | `/admin` | Admin | ✅ |
+| Pengguna | `/admin/users`, `/admin/users/{id}` | Admin | ✅ |
+| Tugas | `/admin/tasks` | Admin | ✅ |
+| Badge | `/admin/achievements`, `/admin/achievements/create`, `/admin/achievements/{id}/edit` | Admin | ✅ |
+| Dialog | `/admin/dialogs`, `/admin/dialogs/create`, `/admin/dialogs/{id}/edit` | Admin | ✅ |
+
+> Laravel tidak menyimpan data domain sendiri. Semua halaman admin memanggil API FastAPI dengan JWT yang disimpan di sesi server; browser hanya menerima cookie sesi `HttpOnly`.
+
 ---
 
 ## 6. Functional Requirements
@@ -263,6 +282,11 @@ flowchart TD
 | **FR-AUTH-05** | Pengguna baru dibuat otomatis | Must | **Given** ID Token valid dengan `google_id` baru; **When** login; **Then** baris `users` dibuat dengan email, nama, dan foto dari Google; `is_new_user = true` | 🟡 |
 | **FR-AUTH-06** | ID Token tidak valid ditolak tanpa crash | Must | **Given** token invalid/kedaluwarsa; **When** dikirim; **Then** API mengembalikan `401 INVALID_GOOGLE_TOKEN`; UI menampilkan pesan yang dapat dipahami | 🟡 |
 | **FR-AUTH-07** | Email Google belum terverifikasi ditolak | Should | **Given** klaim `email_verified = false`; **When** login; **Then** API mengembalikan `401 EMAIL_NOT_VERIFIED` dan UI tidak membuat sesi | 🟡 |
+| **FR-AUTH-08** | Pengguna dapat mendaftar dengan email dan kata sandi | Must | **Given** pengguna di form daftar; **When** mengirim email valid, nama, dan kata sandi ≥ 8 karakter; **Then** `POST /api/v1/auth/register` membuat akun, mengembalikan JWT, dan Home tampil | ✅ |
+| **FR-AUTH-09** | Pengguna dapat masuk dengan email dan kata sandi | Must | **Given** akun terdaftar; **When** mengirim kredensial benar; **Then** `POST /api/v1/auth/login` mengembalikan JWT dan profil | ✅ |
+| **FR-AUTH-10** | Kredensial salah ditolak dengan pesan aman | Must | **Given** email atau kata sandi salah; **When** login; **Then** API mengembalikan `401 INVALID_CREDENTIALS` tanpa membocorkan field mana yang salah | ✅ |
+| **FR-AUTH-11** | Akun nonaktif tidak dapat login | Must | **Given** `is_active = false`; **When** login atau memakai token lama; **Then** API mengembalikan `403 ACCOUNT_DISABLED` | ✅ |
+| **FR-AUTH-12** | Peran dikembalikan pada profil dan token | Must | **Given** pengguna admin; **When** login; **Then** respons memuat `user.role = admin`; pengguna biasa `user` | ✅ |
 
 **Catatan implementasi:** login Google belum diuji dengan kredensial nyata. Tidak ada automated test untuk jalur sukses login karena memerlukan token Google asli; test saat ini memverifikasi penolakan token invalid dan siklus JWT lokal.
 
@@ -382,6 +406,23 @@ flowchart TD
 
 **Catatan:** `FR-SYS-11` masih parsial karena rate limit belum dikonfigurasi di Caddy. `FR-SYS-05` kini terpenuhi: seed dijalankan otomatis saat startup (`AUTO_SEED=true`, idempotent) dan tetap dapat dijalankan manual.
 
+### 6.10 Konsol Admin dan Web Publik
+
+| ID | Requirement | Prioritas | Kriteria Penerimaan | Status |
+|---|---|---|---|---|
+| **FR-ADM-01** | Landing page dapat diakses publik tanpa mengekspos pintu masuk admin | Must | **Given** pengunjung membuka `/`; **When** halaman dirender; **Then** konten landing tampil dan **tidak ada** tautan ke `/admin/login`; admin membuka URL tersebut secara langsung | ✅ |
+| **FR-ADM-02** | Hanya akun berperan `admin` yang dapat masuk konsol | Must | **Given** kredensial valid tetapi `role = user`; **When** login admin; **Then** sesi tidak dibuat dan pesan “bukan admin” tampil | ✅ |
+| **FR-ADM-03** | Sesi admin disimpan di server dan JWT tidak diekspos ke browser | Must | **Given** login admin berhasil; **When** inspector browser dibuka; **Then** tidak ada JWT di localStorage/JS; cookie sesi `HttpOnly` | 🟡 |
+| **FR-ADM-04** | Ringkasan menampilkan statistik platform | Must | **Given** admin membuka `/admin`; **When** data dimuat; **Then** total/aktif pengguna, tugas, tingkat penyelesaian, dan data terbaru tampil | ✅ |
+| **FR-ADM-05** | Admin dapat mencari dan memfilter pengguna | Must | **Given** daftar pengguna; **When** mencari nama/email atau memfilter peran/status; **Then** hasil sesuai dan paginasi bekerja | ✅ |
+| **FR-ADM-06** | Admin dapat melihat detail pengguna dan tugas terbarunya | Must | **Given** admin memilih pengguna; **When** halaman detail dibuka; **Then** profil, statistik, dan tugas terbaru tampil | ✅ |
+| **FR-ADM-07** | Admin dapat mengubah peran dan status akun dengan pengamanan | Must | **Given** admin mengubah pengguna lain; **When** menyimpan; **Then** perubahan tersimpan; percobaan pada akun sendiri atau admin aktif terakhir ditolak `403` | ✅ |
+| **FR-ADM-08** | Akun nonaktif langsung kehilangan akses | Must | **Given** admin menonaktifkan akun; **When** akun memakai token lama atau login ulang; **Then** `403 ACCOUNT_DISABLED` | ✅ |
+| **FR-ADM-09** | Admin dapat melihat dan menghapus tugas pengguna | Must | **Given** daftar tugas; **When** mencari/memfilter status atau menghapus; **Then** daftar sesuai dan tugas terhapus | ✅ |
+| **FR-ADM-10** | Admin dapat mengelola badge dan dialog | Must | **Given** form badge/dialog; **When** membuat, mengubah, atau menghapus; **Then** validasi berjalan, perubahan tersimpan, dan duplikasi badge ditolak `409` | ✅ |
+
+**Catatan:** status ✅ berarti kontrak dan alur utama tercakup automated test (pytest + feature test Laravel). Verifikasi visual di browser dan UAT operator masih dilakukan pada tahap UAT.
+
 ---
 
 ## 7. Spesifikasi Layar
@@ -483,7 +524,7 @@ flowchart TD
 
 | Entitas | Field Utama | Relasi | Catatan |
 |---|---|---|---|
-| `users` | `id`, `google_id`, `email`, `name`, `picture_url`, `current_streak`, `last_completed_date`, `created_at`, `updated_at` | 1:N ke `tasks`; 1:N ke `user_achievements` | `google_id` dan `email` unik; nama dapat diedit |
+| `users` | `id`, `google_id`, `email`, `name`, `picture_url`, `password_hash`, `role`, `is_active`, `last_login_at`, `current_streak`, `last_completed_date`, `created_at`, `updated_at` | 1:N ke `tasks`; 1:N ke `user_achievements` | `google_id` dan `email` unik; `role` = `user`/`admin`; `is_active` mengontrol akses; nama dapat diedit |
 | `tasks` | `id`, `user_id`, `title`, `description`, `due_time`, `is_completed`, `completed_at`, `created_at`, `updated_at` | N:1 ke `users` | Hard delete pada MVP; `completed_at` menjadi dasar streak |
 | `achievements` | `id`, `code`, `name`, `description`, `icon`, `criteria_type`, `criteria_value`, `created_at` | 1:N ke `user_achievements` | Master data; kriteria `total_completed` atau `streak` |
 | `user_achievements` | `id`, `user_id`, `achievement_id`, `earned_at` | N:1 ke `users` dan `achievements` | Unik per pasangan pengguna–badge |
@@ -494,6 +535,8 @@ flowchart TD
 | # | Method | Path | Auth | Deskripsi | Status |
 |---|---|---|---|---|---|
 | 1 | POST | `/api/v1/auth/google` | Tidak | Tukar ID Token Google dengan JWT lokal | 🟡 |
+| 1a | POST | `/api/v1/auth/register` | Tidak | Daftar akun email + kata sandi | ✅ |
+| 1b | POST | `/api/v1/auth/login` | Tidak | Masuk dengan email + kata sandi | ✅ |
 | 2 | GET | `/api/v1/user/profile` | Ya | Profil + statistik | ✅ |
 | 3 | PUT | `/api/v1/user/profile` | Ya | Ubah nama tampilan | ✅ |
 | 4 | GET | `/api/v1/tasks` | Ya | Daftar tugas dengan filter tanggal/status/paginasi | 🟡 |
@@ -505,6 +548,21 @@ flowchart TD
 | 10 | GET | `/api/v1/kumi/dialog` | Ya | Dialog maskot sesuai konteks | ✅ |
 | 11 | GET | `/api/v1/achievements` | Ya | Daftar badge + status diraih | ✅ |
 | 12 | GET | `/health` | Tidak | Health check API + DB | ✅ |
+
+**Endpoint admin (REST saja, prefix `/api/v1/admin`, wajib `role = admin`):**
+
+| Method | Path | Deskripsi | Status |
+|---|---|---|---|
+| GET | `/admin/overview` | Statistik platform + pengguna/tugas terbaru | ✅ |
+| GET | `/admin/users` | Cari/filter/paginasi pengguna | ✅ |
+| GET | `/admin/users/{id}` | Detail pengguna + tugas terbaru | ✅ |
+| PATCH | `/admin/users/{id}` | Ubah `role`/`is_active` dengan pengamanan | ✅ |
+| GET | `/admin/tasks` | Cari/filter/paginasi seluruh tugas | ✅ |
+| DELETE | `/admin/tasks/{id}` | Hapus tugas milik siapa pun | ✅ |
+| GET/POST | `/admin/achievements` | Daftar / tambah badge | ✅ |
+| PUT/DELETE | `/admin/achievements/{id}` | Ubah / hapus badge | ✅ |
+| GET/POST | `/admin/dialogs` | Daftar / tambah dialog | ✅ |
+| PUT/DELETE | `/admin/dialogs/{id}` | Ubah / hapus dialog | ✅ |
 
 ### 8.3 Alur Autentikasi
 
@@ -518,6 +576,17 @@ FastAPI <── user ────────── MariaDB
 FastAPI ── JWT lokal HS256 ──> Flutter
 Flutter ── simpan JWT di secure storage
 Flutter ── Authorization: Bearer <jwt> ──> FastAPI
+```
+
+Alur email/kata sandi dan konsol admin:
+
+```text
+Flutter web/browser ── email + password ──> Laravel (session cookie)
+Laravel ── POST /api/v1/auth/login ──> FastAPI
+FastAPI ── verifikasi hash + role/status ──> MariaDB
+FastAPI <── JWT + user.role ────────── Laravel
+Laravel ── simpan JWT di session server ──> browser hanya menerima cookie HttpOnly
+Laravel ── Authorization: Bearer <jwt> ──> endpoint /api/v1/admin/**
 ```
 
 Aturan verifikasi:
@@ -603,7 +672,7 @@ Respons daftar:
 | **NFR-03** | Responsivitas UI | Umpan balik visual < 300 ms; operasi jaringan memakai indikator | UAT |
 | **NFR-04** | Ketersediaan | Uptime API ≥ 99% selama periode demo; health check tersedia | Monitoring manual |
 | **NFR-05** | Keamanan | HTTPS/TLS 1.2+; JWT wajib; verifikasi Google; secret hanya di environment; rate limit auth | Audit konfigurasi |
-| **NFR-06** | Privasi | Hanya nama, email, foto, dan data tugas; tidak ada kata sandi; isolasi per pengguna | Review data + test |
+| **NFR-06** | Privasi & kredensial | Hanya nama, email, foto, dan data tugas; kata sandi disimpan sebagai hash (bcrypt/argon2); JWT admin tidak diekspos ke browser; isolasi per pengguna | Review data + test |
 | **NFR-07** | Usability | Tambah tugas ≤ 3 interaksi dari Home; target sentuh ≥ 48 dp; teks utama ≥ 14 sp | UAT |
 | **NFR-08** | Aksesibilitas | Kontras WCAG AA; label semantik; reduce motion; text scale hingga 1.3× tanpa overflow | Audit aksesibilitas |
 | **NFR-09** | Kompatibilitas | Android 7.0+ (mengikuti `minSdk` Flutter); iOS 15+ (deployment target aktual); orientasi portrait | Build matrix |
@@ -780,8 +849,9 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 
 | Lapisan | Cakupan | Alat | Status |
 |---|---|---|---|
-| Unit/API backend | Auth, task, profile, streak, badge, dialog | `pytest` | ✅ 35 test |
-| Widget Flutter | TaskCard, progress bar, badge tile | `flutter test` | ✅ 4 test |
+| Unit/API backend | Auth, task, profile, streak, badge, dialog, admin | `pytest` | ✅ 67 test |
+| Widget Flutter | TaskCard, progress bar, badge tile, server config | `flutter test` | ✅ |
+| Feature web | Landing, login admin, CRUD admin (HTTP fake) | `php artisan test` | ✅ 17 test |
 | Integration | API + MariaDB + Flutter | Belum ada | ⚪ |
 | Device/E2E | Login Google, notifikasi, navigasi | Manual/UAT | ⚪ |
 | Non-functional | Performa, aksesibilitas, keamanan | Manual/audit | ⚪ |
@@ -806,6 +876,10 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 | Notification | Selesaikan tugas | Notifikasi dibatalkan | ⚪ |
 | Deployment | Buka `/health` publik | `200` dan DB `ok` | ⚪ |
 | Security | Akses tugas pengguna lain | `404` | ✅ (test) |
+| Web | Buka landing page | Tautan Admin tersedia; aset dimuat | ⚪ |
+| Admin | Login admin valid / non-admin | Dashboard tampil / ditolak dengan pesan | ⚪ |
+| Admin | Nonaktifkan pengguna | Akun tidak bisa login; token lama ditolak | ✅ (test) |
+| Admin | Ubah badge/dialog | Validasi berjalan; data tersimpan | ✅ (test) |
 
 ### 14.3 Perintah Verifikasi
 
@@ -813,6 +887,11 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 # Backend
 cd backend
 .venv/bin/pytest -q
+
+# Laravel web
+cd webapp
+php artisan test
+./vendor/bin/pint --test
 
 # Flutter
 flutter analyze
@@ -847,6 +926,9 @@ curl -s http://127.0.0.1:8000/health
 | PR-08 | App ID/release signing belum final | Build release tidak layak distribusi | Tetapkan app ID; buat keystore | Tim |
 | PR-09 | Keterbatasan waktu akademik | Fitur P1/P2 tidak selesai | Fokus P0; hentikan scope creep | Product Owner |
 | PR-10 | Tidak ada CI | Regresi tidak terdeteksi | Tambahkan workflow GitHub Actions | Tim |
+| PR-11 | Kredensial admin lemah/default | Akses operasional tidak sah | Wajib `ADMIN_PASSWORD` ≥ 12 karakter; rotasi sebelum demo; jangan commit `.env` | Tim |
+| PR-12 | Sesi admin bocor melalui XSS | Pengambilalihan konsol | JWT hanya di sesi server; cookie `HttpOnly`/`Secure`/`SameSite`; CSRF aktif | Tim |
+| PR-13 | Deployment web dan API tidak sinkron | Admin gagal memuat data | Health check API; `KUMI_API_URL` internal; uji login admin setelah deploy | Tim |
 
 ---
 
@@ -885,6 +967,8 @@ curl -s http://127.0.0.1:8000/health
 | BR-12 | FR-SYS-07–13; NFR-11–14 |
 | BR-13 | NFR-07–10 |
 | BR-14 | Model domain; NFR-13 |
+| BR-15 | FR-ADM-01–10 |
+| BR-16 | FR-ADM-07–08 |
 
 ---
 
@@ -894,6 +978,20 @@ curl -s http://127.0.0.1:8000/health
 > terbaru memakai GraphQL hybrid + Caddy, dengan service layer bersama; lihat
 > [`docs/02-architecture-deployment.md`](02-architecture-deployment.md) dan
 > [`docs/09-graphql.md`](09-graphql.md).
+
+> Status proyek dan urutan tahap lanjutan (deploy, APK, UAT) dirangkum di
+> [`16-status-dan-rencana-lanjutan.md`](16-status-dan-rencana-lanjutan.md).
+
+### B.0 Pembaruan 12 Desember 2026
+
+| Aspek | Kondisi terbaru |
+|---|---|
+| Backend | 67 automated test lulus; migrasi Alembic `0002_admin_fields`; endpoint `/api/v1/admin/**` aktif |
+| Web | Laravel 13 di `webapp/`; landing + konsol admin; 17 feature test lulus; Pint bersih |
+| Admin | Login, statistik, pengguna, tugas, badge, dan dialog; JWT disimpan di sesi server |
+| Keamanan akun | `role`, `is_active`, `last_login_at`; akun nonaktif ditolak segera; proteksi admin terakhir |
+| Deployment | Docker Compose menambah service `web`; Caddy memisahkan `WEB_DOMAIN` dan `API_DOMAIN` |
+| Landing statis | `landing/` menjadi arsip desain; workflow GitHub Pages dihapus |
 
 ### B.1 Ringkasan
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -36,9 +37,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _toggle(TaskItem task) async {
+    HapticFeedback.selectionClick();
     final controller = context.read<HomeController>();
     final gamification = await controller.toggleTask(task);
-    if (!mounted || gamification == null) return;
+    if (!mounted) return;
+    if (gamification == null) {
+      final message = controller.error;
+      if (message != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
 
     for (final achievement in gamification.newAchievements) {
       await showAchievementSheet(context, achievement);
@@ -65,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: controller.load,
+          onRefresh: () => controller.load(force: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
@@ -117,7 +127,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 dialogText: controller.dialogText,
                 showBubble: controller.dialogText != null,
                 mood: controller.celebrating ? KumiMood.happy : KumiMood.idle,
-                onTapMascot: controller.tapMascot,
+                onTapMascot: () {
+                  HapticFeedback.selectionClick();
+                  controller.tapMascot();
+                },
               ),
               const SizedBox(height: AppSpacing.xl),
               if (controller.loading && profile == null)

@@ -112,11 +112,7 @@ class KumiMascotCard extends StatelessWidget {
         AppSpacing.lg,
       ),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: AppColors.heroGradient,
-        ),
+        color: AppColors.foxCream,
         borderRadius: BorderRadius.circular(AppRadius.sheet),
         border: Border.all(color: AppColors.outline),
       ),

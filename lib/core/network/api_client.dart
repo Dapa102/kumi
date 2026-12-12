@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -27,17 +28,47 @@ class NetworkException implements Exception {
   String toString() => message;
 }
 
+/// Result of a `/health` probe. [reachable] means the server answered at all;
+/// [healthy] means both the API and its database are ready.
+class ServerHealth {
+  const ServerHealth({
+    required this.reachable,
+    required this.databaseOk,
+    this.version,
+    this.message,
+  });
+
+  final bool reachable;
+  final bool databaseOk;
+  final String? version;
+  final String? message;
+
+  bool get healthy => reachable && databaseOk;
+}
+
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
-      _baseUrl = baseUrl ?? AppConfig.apiBaseUrl;
+      _baseUrl = _normalize(baseUrl ?? AppConfig.defaultApiBaseUrl);
 
   final http.Client _client;
-  final String _baseUrl;
+  String _baseUrl;
 
   String? _token;
 
+  String get baseUrl => _baseUrl;
+
+  void setBaseUrl(String value) => _baseUrl = _normalize(value);
+
   void setToken(String? token) => _token = token;
+
+  static String _normalize(String value) {
+    var result = value.trim();
+    while (result.endsWith('/')) {
+      result = result.substring(0, result.length - 1);
+    }
+    return result;
+  }
 
   Map<String, String> _headers() {
     final headers = <String, String>{
@@ -95,6 +126,57 @@ class ApiClient {
     return _send(() => _client.delete(uri, headers: _headers()));
   }
 
+  /// Probes `GET /health` without throwing. Used by the in-app server picker.
+  Future<ServerHealth> health({String? baseUrl, Duration? timeout}) async {
+    final target = _normalize(baseUrl ?? _baseUrl);
+    final limit = timeout ?? AppConfig.healthTimeout;
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$target/health'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(limit);
+
+      Map<String, dynamic>? payload;
+      if (response.body.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) payload = decoded;
+        } catch (_) {
+          // A non-JSON health response still means the host is reachable.
+        }
+      }
+
+      final database = payload?['database']?.toString();
+      final healthy = response.statusCode == 200 && database == 'ok';
+      final message = healthy
+          ? null
+          : response.statusCode == 503
+          ? 'Server terjangkau, tetapi database belum siap.'
+          : 'Server menjawab dengan status ${response.statusCode}.';
+
+      return ServerHealth(
+        reachable: true,
+        databaseOk: healthy,
+        version: payload?['version']?.toString(),
+        message: message,
+      );
+    } on TimeoutException {
+      return ServerHealth(
+        reachable: false,
+        databaseOk: false,
+        message: 'Server tidak merespons dalam ${limit.inSeconds} detik.',
+      );
+    } catch (error) {
+      return ServerHealth(
+        reachable: false,
+        databaseOk: false,
+        message: _networkMessage(error, target),
+      );
+    }
+  }
+
   /// Executes a GraphQL operation against `/graphql`.
   ///
   /// GraphQL always answers with HTTP 200 for domain errors, so the standard
@@ -134,6 +216,8 @@ class ApiClient {
         'EMAIL_NOT_VERIFIED' => 401,
         'NOT_FOUND' => 404,
         'EMAIL_ALREADY_REGISTERED' => 409,
+        'RATE_LIMITED' => 429,
+        'INTERNAL_ERROR' => 500,
         _ => 422,
       };
       throw ApiException(
@@ -151,8 +235,13 @@ class ApiClient {
     late http.Response response;
     try {
       response = await request().timeout(AppConfig.requestTimeout);
-    } catch (_) {
-      throw const NetworkException();
+    } on TimeoutException {
+      throw NetworkException(
+        'Server tidak merespons dalam ${AppConfig.requestTimeout.inSeconds} '
+        'detik. Periksa alamat $_baseUrl dan koneksi internet.',
+      );
+    } catch (error) {
+      throw NetworkException(_networkMessage(error));
     }
 
     if (response.statusCode == 204) return null;
@@ -191,5 +280,33 @@ class ApiClient {
       'ERROR',
       'Terjadi kesalahan. Coba lagi.',
     );
+  }
+
+  /// Turns low-level transport failures into messages a user can act on.
+  String _networkMessage(Object error, [String? target]) {
+    final address = target ?? _baseUrl;
+    final text = error.toString().toLowerCase();
+
+    if (text.contains('certificate') ||
+        text.contains('handshake') ||
+        text.contains('ssl')) {
+      return 'Sertifikat server tidak valid. Untuk lokal gunakan http://, '
+          'atau pasang sertifikat HTTPS yang tepercaya.';
+    }
+    if (text.contains('failed host lookup') ||
+        text.contains('nodename nor servname') ||
+        text.contains('no address associated')) {
+      return 'Alamat server "$address" tidak ditemukan. Periksa penulisannya.';
+    }
+    if (text.contains('connection refused') ||
+        text.contains('socketexception') ||
+        text.contains('connection closed') ||
+        text.contains('connection reset') ||
+        text.contains('network is unreachable')) {
+      return 'Tidak dapat terhubung ke server di $address. '
+          'Pastikan backend berjalan dan port-nya terbuka.';
+    }
+    return 'Tidak dapat terhubung ke server di $address. '
+        'Periksa koneksi dan alamat server.';
   }
 }

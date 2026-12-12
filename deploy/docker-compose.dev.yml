@@ -39,6 +39,9 @@ services:
       AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
       DEFAULT_TZ_OFFSET_MINUTES: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
       TZ: ${TZ:-Asia/Jakarta}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin Kumi}
     command: >
       uvicorn app.main:app
       --host 0.0.0.0
@@ -49,6 +52,37 @@ services:
       - ../backend/app:/app/app
     ports:
       - "8000:8000"
+    networks:
+      - kumi-net-dev
+
+  web:
+    build:
+      context: ../webapp
+    container_name: kumi-web-dev
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      APP_NAME: ${APP_NAME:-Kumi}
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi (php artisan key:generate --show)}
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8080
+      APP_TIMEZONE: ${TZ:-Asia/Jakarta}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: en
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: debug
+      SESSION_DRIVER: file
+      SESSION_SECURE_COOKIE: "false"
+      SESSION_SAME_SITE: lax
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      KUMI_API_URL: http://api:8000
+      KUMI_TZ_OFFSET: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "8080:80"
     networks:
       - kumi-net-dev
 

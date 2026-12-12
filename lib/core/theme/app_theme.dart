@@ -45,16 +45,6 @@ class AppColors {
   static const Color foxCream = Color(0xFFFBEFE4);
   static const Color claySoft = Color(0xFFF6E4DA);
   static const Color sageSoft = Color(0xFFE7EFE9);
-
-  /// Soft background used behind the mascot and hero areas.
-  static const List<Color> heroGradient = [
-    Color(0xFFF8ECE3),
-    Color(0xFFFDF9F4),
-  ];
-  static const List<Color> scaffoldGradient = [
-    Color(0xFFF8F4EE),
-    Color(0xFFF3EEE7),
-  ];
 }
 
 ThemeData buildAppTheme() {

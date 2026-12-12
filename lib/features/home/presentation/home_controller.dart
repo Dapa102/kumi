@@ -19,6 +19,9 @@ class HomeController extends ChangeNotifier {
   String? _error;
   bool _celebrating = false;
   bool _disposed = false;
+  DateTime? _loadedAt;
+
+  static const _cacheTtl = Duration(seconds: 30);
 
   UserProfile? get profile => _profile;
   List<TaskItem> get tasks => _tasks;
@@ -26,6 +29,7 @@ class HomeController extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
   bool get celebrating => _celebrating;
+  bool get hasData => _profile != null;
 
   int get todayTotal => _tasks.length;
   int get todayCompleted => _tasks.where((task) => task.isCompleted).length;
@@ -46,7 +50,13 @@ class HomeController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
+    if (!force &&
+        _loadedAt != null &&
+        DateTime.now().difference(_loadedAt!) < _cacheTtl) {
+      return;
+    }
+
     _loading = true;
     _error = null;
     _notify();
@@ -59,6 +69,7 @@ class HomeController extends ChangeNotifier {
       ]);
       _profile = results[0] as UserProfile;
       _tasks = results[1] as List<TaskItem>;
+      _loadedAt = DateTime.now();
     } on ApiException catch (error) {
       if (error.isUnauthorized) {
         await _auth.handleExpiredSession();
@@ -113,9 +124,23 @@ class HomeController extends ChangeNotifier {
   }
 
   Future<GamificationResult?> toggleTask(TaskItem task) async {
+    final previousTasks = _tasks;
+    final wasCompleted = task.isCompleted;
+    final optimistic = task.copyWith(
+      isCompleted: !wasCompleted,
+      completedAt: wasCompleted ? null : DateTime.now(),
+      clearCompletedAt: wasCompleted,
+    );
+
+    // Apply the change immediately; roll it back if the server rejects it.
+    _tasks = _tasks
+        .map((item) => item.id == task.id ? optimistic : item)
+        .toList();
+    _error = null;
+    _notify();
+
     try {
       final result = await _repository.toggleComplete(task.id);
-      final wasCompleted = task.isCompleted;
       final nowCompleted = result.task.isCompleted;
 
       _tasks = _tasks
@@ -141,11 +166,13 @@ class HomeController extends ChangeNotifier {
       }
       return result.gamification;
     } on ApiException catch (error) {
+      _tasks = previousTasks;
       if (error.isUnauthorized) await _auth.handleExpiredSession();
       _error = error.message;
       _notify();
       return null;
     } on NetworkException catch (error) {
+      _tasks = previousTasks;
       _error = error.message;
       _notify();
       return null;

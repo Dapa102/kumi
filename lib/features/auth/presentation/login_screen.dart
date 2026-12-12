@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/config/server_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/kumi_mascot.dart';
+import '../../../shared/widgets/server_settings_sheet.dart';
 import 'auth_controller.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -73,6 +75,20 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _openServerSettings() async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      builder: (context) => const ServerSettingsSheet(),
+    );
+    if (!mounted || saved != true) return;
+    context.read<AuthController>().clearError();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Alamat server diperbarui.')));
+  }
+
   String? _validateEmail(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty) return 'Email wajib diisi.';
@@ -97,13 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: AppColors.scaffoldGradient,
-          ),
-        ),
+        color: AppColors.surface,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -116,6 +126,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        tooltip: 'Pengaturan server',
+                        onPressed: controller.busy ? null : _openServerSettings,
+                        icon: const Icon(
+                          Icons.dns_outlined,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ),
                     Center(
                       child: Container(
                         padding: const EdgeInsets.all(AppSpacing.sm),
@@ -292,6 +313,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       'Dengan masuk, kamu setuju pada Ketentuan Layanan.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Server: ${context.watch<ServerSettings>().apiBaseUrl}',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.muted),
                     ),
                   ],
                 ),

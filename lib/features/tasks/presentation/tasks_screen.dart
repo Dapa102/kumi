@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
@@ -47,7 +48,7 @@ class _TasksScreenState extends State<TasksScreen> {
       builder: (context) => TaskFormSheet(task: task),
     );
     if (saved != null && mounted) {
-      await context.read<TasksController>().load();
+      await context.read<TasksController>().load(force: true);
     }
   }
 
@@ -85,9 +86,18 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Future<void> _toggle(TaskItem task) async {
+    HapticFeedback.selectionClick();
     final controller = context.read<TasksController>();
     final gamification = await controller.toggleTask(task);
-    if (!mounted || gamification == null) return;
+    if (!mounted) return;
+    if (gamification == null) {
+      final message = controller.error;
+      if (message != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
 
     for (final achievement in gamification.newAchievements) {
       await showAchievementSheet(context, achievement);
@@ -173,7 +183,7 @@ class _TasksScreenState extends State<TasksScreen> {
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: controller.load,
+                onRefresh: () => controller.load(force: true),
                 child: _buildList(controller),
               ),
             ),

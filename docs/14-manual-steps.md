@@ -15,7 +15,9 @@ Gunakan sebagai checklist. Centang satu per satu.
 | Migrasi database saat startup (`AUTO_MIGRATE=true`) | Mengisi secret di `.env` |
 | Seed 6 badge + 13 dialog | Membuat OAuth client Google |
 | Rate limit, request ID, security headers | Membuat keystore Android |
-| Test backend & Flutter (lokal/CI) | Mendaftarkan SHA-1 Android |
+| Test backend, Laravel, & Flutter (lokal/CI) | Mendaftarkan SHA-1 Android |
+| Provisioning admin dari environment | Mengisi `ADMIN_EMAIL`/`ADMIN_PASSWORD` yang kuat |
+| Build & cache Laravel di Docker | Menyiapkan DNS domain web + API |
 | Backup database (`make backup`) | DNS domain + sertifikat (Caddy otomatis setelah DNS) |
 | Build image Docker | Upload ke Play Store / App Store |
 | Fallback REST/GraphQL | Mengganti bundle ID iOS |
@@ -58,6 +60,11 @@ AUTO_MIGRATE=true
 AUTO_SEED=true
 DEFAULT_TZ_OFFSET_MINUTES=420
 CORS_ORIGINS=http://localhost:8080
+
+# Akun admin awal (opsional untuk lokal, wajib untuk demo)
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=<minimal 12 karakter>
+ADMIN_NAME=Admin Kumi
 ```
 
 - [ ] Jalankan migrasi (atau biarkan startup yang menjalankannya):
@@ -116,6 +123,48 @@ Catatan:
   `--dart-define=USE_GRAPHQL=false`.
 - Tombol Google hanya muncul bila `GOOGLE_CLIENT_ID` diisi saat build.
 - Login email/password tetap bisa dipakai tanpa Google.
+
+
+### 1.3 Web Laravel (landing + admin)
+
+- [ ] Install dependency dan siapkan environment:
+
+```bash
+cd webapp
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+- [ ] Pastikan API dapat dijangkau:
+
+```dotenv
+KUMI_API_URL=http://127.0.0.1:8000
+KUMI_TZ_OFFSET=420
+APP_URL=http://localhost:8080
+```
+
+- [ ] Jalankan:
+
+```bash
+php artisan serve --host=127.0.0.1 --port=8080
+```
+
+- [ ] Verifikasi:
+
+```bash
+curl -fsSI http://localhost:8080/
+curl -fsSI http://localhost:8080/admin/login
+```
+
+- [ ] Masuk dengan `ADMIN_EMAIL`/`ADMIN_PASSWORD` yang diberikan ke API.
+  Akun non-admin harus ditolak dengan pesan “bukan admin”.
+- [ ] Jalankan test web:
+
+```bash
+php artisan test
+./vendor/bin/pint --test
+```
 
 ---
 

@@ -41,10 +41,28 @@ class UnauthorizedError(ServiceError):
     message = "Autentikasi diperlukan."
 
 
+class ForbiddenError(ServiceError):
+    status_code = 403
+    code = "FORBIDDEN"
+    message = "Anda tidak memiliki akses ke operasi ini."
+
+
+class AccountDisabledError(ServiceError):
+    status_code = 403
+    code = "ACCOUNT_DISABLED"
+    message = "Akun ini dinonaktifkan. Hubungi admin."
+
+
 class EmailAlreadyRegisteredError(ServiceError):
     status_code = 409
     code = "EMAIL_ALREADY_REGISTERED"
     message = "Email sudah terdaftar."
+
+
+class ConflictError(ServiceError):
+    status_code = 409
+    code = "CONFLICT"
+    message = "Data sudah ada."
 
 
 class InvalidCredentialsError(ServiceError):

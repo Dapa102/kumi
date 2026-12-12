@@ -1,13 +1,21 @@
-# Landing page Kumi
+# Landing page Kumi (arsip desain)
+
+> **Status: legacy.** Situs resmi sekarang disajikan oleh aplikasi Laravel di
+> `webapp/` (landing page + panel admin). Folder ini disimpan sebagai arsip
+> desain dan sumber konten awal; folder ini **tidak lagi dideploy** ke GitHub
+> Pages. Lihat `docs/02-architecture-deployment.md` untuk alur deploy saat ini.
 
 Halaman statis untuk `https://dbluesc.site` dengan tombol unduh APK. Tidak
 butuh VPS: halaman disajikan oleh **GitHub Pages**, file APK oleh
 **GitHub Releases**.
 
-## Cara kerja
+## Cara kerja (historis)
+
+> Alur di bawah menggambarkan deployment lama. Situs resmi sekarang adalah
+> Laravel di `webapp/`. Bagian ini disimpan sebagai referensi desain.
 
 ```
-https://dbluesc.site                     → GitHub Pages (folder landing/)
+https://dbluesc.site                     → GitHub Pages (folder landing/) [lama]
 https://github.com/Dapa102/kumi/releases → APK + checksum
 ```
 
@@ -21,7 +29,7 @@ URL itu selalu menunjuk aset `kumi.apk` pada rilis terbaru. Halaman juga
 membaca GitHub API untuk menampilkan versi dan ukuran file secara otomatis;
 kalau API tidak tersedia, tombol tetap mengarah ke halaman Releases.
 
-## 1. Aktifkan GitHub Pages
+## 1. (Historis) Aktifkan GitHub Pages
 
 1. Buka repository → **Settings** → **Pages**.
 2. Bagian **Build and deployment** → **Source** pilih **GitHub Actions**.
@@ -34,7 +42,7 @@ kalau API tidak tersedia, tombol tetap mengarah ke halaman Releases.
 
 Folder `landing/CNAME` sudah berisi `dbluesc.site` sebagai cadangan.
 
-## 2. Atur DNS di Cloudflare
+## 2. (Historis) Atur DNS di Cloudflare
 
 Di dashboard Cloudflare untuk `dbluesc.site` → **DNS → Records**, tambahkan:
 

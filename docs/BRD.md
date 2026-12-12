@@ -5,9 +5,9 @@
 | Atribut | Keterangan |
 |---|---|
 | **ID Dokumen** | KUMI-BRD-001 |
-| **Versi** | 1.0 |
-| **Tanggal** | 25 Oktober 2026 |
-| **Status** | Draft baseline MVP untuk reviu dan persetujuan |
+| **Versi** | 1.1 |
+| **Tanggal** | 12 Desember 2026 |
+| **Status** | Baseline MVP + konsol admin untuk reviu dan persetujuan |
 | **Pemilik Produk** | Tim Produk Kumi |
 | **Penyusun** | Tim Penulis Produk Kumi |
 | **Klasifikasi** | Internal — Proyek Akademik |
@@ -21,6 +21,7 @@
 | Versi | Tanggal | Penulis | Perubahan | Status |
 |---|---|---|---|---|
 | 1.0 | 25 Okt 2026 | Tim Produk Kumi | Dokumen awal: konteks bisnis, tujuan, lingkup, business requirements, metrik, risiko, dan tata kelola | Draft |
+| 1.1 | 12 Des 2026 | Tim Produk Kumi | Menambahkan web Laravel (landing page + konsol admin), login email/kata sandi, pengelolaan akun dan konten operasional, serta memperbarui risiko, aturan bisnis, dan traceability | Draft |
 
 ## Persetujuan
 
@@ -38,11 +39,11 @@
 
 Kumi adalah aplikasi *daily companion* berbasis mobile yang membantu mahasiswa dan pekerja muda merencanakan serta menyelesaikan aktivitas harian. Berbeda dari aplikasi to-do list konvensional yang berpusat pada daftar kewajiban, Kumi menghadirkan maskot rubah interaktif yang memberi dialog kontekstual, merayakan penyelesaian tugas, dan menampilkan kemajuan melalui streak serta badge.
 
-Produk ini dikembangkan sebagai proyek mata kuliah Pemrograman Mobile dengan arsitektur client-server: Flutter sebagai klien, FastAPI sebagai API hibrida (GraphQL utama + REST fallback), MariaDB sebagai basis data, dan deployment pada VPS publik di balik Caddy dengan HTTPS otomatis. MVP berfokus pada enam kemampuan inti: autentikasi Google, manajemen tugas berbasis waktu, profil pengguna, notifikasi lokal, gamifikasi streak dan milestone, serta micro-interaction maskot.
+Produk ini dikembangkan sebagai proyek mata kuliah Pemrograman Mobile dengan arsitektur client-server: Flutter sebagai klien mobile, FastAPI sebagai API hibrida (GraphQL utama + REST fallback), Laravel sebagai web publik (landing page + konsol admin), MariaDB sebagai basis data, dan deployment pada VPS publik di balik Caddy dengan HTTPS otomatis. MVP berfokus pada tujuh kemampuan inti: autentikasi Google dan email/kata sandi, manajemen tugas berbasis waktu, profil pengguna, notifikasi lokal, gamifikasi streak dan milestone, micro-interaction maskot, serta konsol admin untuk operasional produk.
 
 Dari sisi bisnis, Kumi tidak berupaya bersaing sebagai aplikasi produktivitas serba lengkap. Nilai utamanya adalah **mengurangi gesekan emosional** dalam mengelola tugas harian: masuk dengan satu ketukan, melihat prioritas hari ini dalam beberapa detik, diingatkan sebelum tenggat, dan mendapat apresiasi ketika tugas selesai. Keberhasilan MVP diukur melalui aktivasi, retensi awal, jumlah tugas yang diselesaikan, keterlibatan maskot, keandalan layanan, dan kelulusan kriteria penerimaan produk.
 
-Per 25 Oktober 2026, implementasi kode MVP sudah mencakup sebagian besar kemampuan inti dan telah memiliki automated test pada backend serta widget test pada Flutter. Namun, status keseluruhan belum siap untuk demo produksi karena integrasi Google OAuth, pengujian pada perangkat fisik, provisioning MariaDB, deployment VPS, dan verifikasi HTTPS belum diselesaikan. BRD ini menetapkan baseline kebutuhan bisnis; rincian produk dan status implementasi per fitur diuraikan pada `docs/PRD.md`.
+Per 12 Desember 2026, implementasi kode MVP sudah mencakup sebagian besar kemampuan inti, termasuk konsol admin Laravel, dan telah memiliki automated test pada backend, feature test Laravel, serta widget test Flutter. Status keseluruhan belum siap untuk demo produksi karena integrasi Google OAuth nyata, pengujian pada perangkat fisik, provisioning MariaDB, deployment VPS, dan verifikasi HTTPS belum diselesaikan. BRD ini menetapkan baseline kebutuhan bisnis; rincian produk dan status implementasi per fitur diuraikan pada `docs/PRD.md`.
 
 ---
 
@@ -135,12 +136,15 @@ Problem statement di atas merupakan hipotesis yang disusun dari observasi kebutu
 | S-08 | Deployment publik dengan HTTPS | Aplikasi dapat diakses dari perangkat melalui internet | Must |
 | S-09 | Dokumentasi dan automated test | Proyek dapat dijalankan, diuji, dan dinilai | Must |
 | S-10 | Aksesibilitas dasar dan bahasa Indonesia | Produk dapat digunakan oleh target pengguna secara inklusif | Should |
+| S-11 | Login email + kata sandi untuk pengguna dan admin | Pengguna tanpa Google tetap dapat memakai produk; admin dapat masuk ke konsol | Must |
+| S-12 | Konsol admin berbasis web (Laravel) | Tim operasional dapat memantau statistik, mengelola pengguna, tugas, badge, dan dialog tanpa akses database langsung | Must |
+| S-13 | Landing page resmi berbasis Laravel | Situs publik dan konsol admin berada pada satu aplikasi web yang dapat dideploy bersama | Must |
 
 ### 4.2 Out-of-Scope (MVP)
 
 | Kode | Fitur | Alasan Dikeluarkan | Rencana Lanjutan |
 |---|---|---|---|
-| O-01 | Login manual (email + kata sandi) | Menambah permukaan keamanan dan alur pemulihan akun tanpa nilai proporsional untuk MVP | Ditinjau setelah validasi pasar |
+| O-01 | Pemulihan kata sandi mandiri (lupa kata sandi) | Akun admin di-provision lewat environment; pemulihan mandiri menambah alur email dan token yang belum diperlukan untuk MVP | Ditinjau sebelum rilis publik |
 | O-02 | Chatbot NLP / LLM | Biaya, kualitas, penyalahgunaan, dan kompleksitas evaluasi | Dialog berbasis aturan menjadi fondasi |
 | O-03 | Model Machine Learning aktif | Data historis belum memadai; evaluasi model di luar cakupan semester | Skema data disiapkan untuk eksperimen |
 | O-04 | Sinkronisasi multi-perangkat real-time | Memerlukan WebSocket dan resolusi konflik | REST cukup untuk MVP |
@@ -161,11 +165,13 @@ MVP dinyatakan selesai apabila:
 
 1. Seluruh kebutuhan berprioritas **Must** pada `docs/PRD.md` terimplementasi dan lulus UAT.
 2. Aplikasi dapat dipasang pada perangkat Android fisik dan terhubung ke API publik melalui HTTPS.
-3. Login Google berhasil dengan akun uji yang sah.
+3. Login Google dan login email/kata sandi berhasil dengan akun uji yang sah.
 4. CRUD tugas, streak, minimal dua badge, dan dialog maskot dapat didemonstrasikan end-to-end.
 5. Notifikasi lokal muncul pada perangkat uji.
-6. `pytest`, `flutter analyze`, dan `flutter test` lulus.
-7. README memuat langkah menjalankan aplikasi dan API dari nol.
+6. Landing page Laravel tampil di domain web dan konsol admin dapat diakses setelah login admin.
+7. Admin dapat melihat statistik, menonaktifkan pengguna, serta menambah/mengubah badge dan dialog dari konsol.
+8. `pytest`, `php artisan test`, `pint --test`, `flutter analyze`, dan `flutter test` lulus.
+9. README memuat langkah menjalankan aplikasi, API, dan web dari nol.
 
 ---
 
@@ -180,6 +186,7 @@ MVP dinyatakan selesai apabila:
 | Penyedia VPS dan domain | Infrastruktur | Layanan stabil dan aman | I |
 | QA / Dokumentasi | Penjamin mutu | Kriteria penerimaan terverifikasi | R |
 | Rekan tim pengembang | Implementasi | Kebutuhan jelas dan dapat diuji | R |
+| Admin/operator Kumi | Operasional produk | Statistik akurat, kontrol akun, dan konten mudah dikelola | A/R |
 
 **Keterangan RACI:** R = Responsible, A = Accountable, C = Consulted, I = Informed.
 
@@ -268,6 +275,8 @@ Tiga pilar nilai:
 | **BR-12** | Produk dapat diukur, dioperasikan, dan diuji secara konsisten | Menjaga kualitas dan memungkinkan evaluasi akademik | Must | Test backend dan Flutter lulus; README dapat diikuti dari nol; metrik inti dapat dihitung | FR-SYS-07–12, NFR-11–14 |
 | **BR-13** | Antarmuka menggunakan bahasa Indonesia dan aksesibel secara dasar | Target pengguna berbahasa Indonesia dan beragam kemampuan | Should | Teks utama berbahasa Indonesia; target sentuh ≥ 48 dp; kontras WCAG AA; reduce motion dihormati | NFR-07–10 |
 | **BR-14** | Skema data siap untuk pengembangan fitur cerdas di masa depan | Menghindari migrasi besar setelah MVP | Could | Riwayat tugas, tenggat, dan waktu penyelesaian tersimpan lengkap | Lampiran data PRD |
+| **BR-15** | Admin dapat masuk ke konsol web dan mengelola pengguna, tugas, badge, dan dialog | Operasional produk membutuhkan jalur terkontrol tanpa akses langsung ke database | Must | Login admin berhasil; akun non-admin ditolak; statistik tampil; perubahan tersimpan dan tercatat | FR-ADM-01–10 |
+| **BR-16** | Admin dapat menonaktifkan akun dan mengubah peran dengan pengamanan | Menjaga keamanan dan mencegah hilangnya akses admin terakhir | Must | Akun nonaktif tidak dapat login dan token lamanya ditolak; admin tidak dapat menurunkan/menonaktifkan diri sendiri; admin aktif terakhir tidak dapat dihapus | FR-ADM-04–07 |
 
 ### 8.3 Business Rules
 
@@ -283,6 +292,10 @@ Tiga pilar nilai:
 | **BR-RULE-08** | Nama tampilan yang diubah pengguna tidak ditimpa data Google saat login berikutnya | Menghormati personalisasi pengguna |
 | **BR-RULE-09** | Dialog maskot dipilih berdasarkan konteks `morning`, `afternoon`, `night`, `task_done`, atau `idle` | Menjaga relevansi dan konsistensi pengalaman |
 | **BR-RULE-10** | MVP tidak menghapus akun secara otomatis; permintaan penghapusan ditangani manual | Keterbatasan lingkup akademik; perlu ditinjau sebelum rilis publik |
+| **BR-RULE-11** | Hanya akun dengan peran `admin` dan status aktif yang boleh mengakses endpoint admin | Memisahkan kewenangan operasional dari pengguna biasa |
+| **BR-RULE-12** | Admin tidak boleh menurunkan peran atau menonaktifkan akunnya sendiri, dan sistem menolak perubahan yang menghilangkan admin aktif terakhir | Mencegah lockout yang tidak dapat dipulihkan |
+| **BR-RULE-13** | Akun nonaktif tidak dapat login; token yang sudah terbit langsung ditolak pada request berikutnya | Menonaktifkan akun harus berlaku segera, bukan menunggu token kedaluwarsa |
+| **BR-RULE-14** | Kredensial admin awal hanya berasal dari environment (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`) dan tidak pernah ditampilkan di web | Menghindari kebocoran kredensial di repositori atau UI |
 
 ---
 
@@ -419,6 +432,9 @@ Skala: Likelihood (L) dan Impact (I) 1–5; Skor = L × I. Tingkat: **Tinggi** �
 | R-10 | App ID masih `com.example.kumi` dan release memakai debug signing | 4 | 4 | 16 | Tinggi | Tetapkan app ID final, buat keystore release, daftarkan SHA-1 | Tim |
 | R-11 | Metrik retensi dan maskot tidak dapat dihitung | 4 | 2 | 8 | Sedang | Tambahkan instrumentasi event minimum atau sesuaikan target metrik | Product Owner |
 | R-12 | Dokumentasi dan implementasi tidak sinkron | 4 | 3 | 12 | Sedang | Review dokumen setiap perubahan perilaku; status implementasi di PRD | Tim |
+| R-13 | Kebocoran sesi admin melalui browser atau XSS | 2 | 5 | 10 | Sedang | JWT admin disimpan server-side di sesi Laravel; cookie `HttpOnly`, `Secure`, `SameSite=Lax`; CSRF aktif; header keamanan Caddy | Tim |
+| R-14 | Kredensial admin default/lemah tertinggal di deployment | 3 | 5 | 15 | Tinggi | Wajib mengganti `ADMIN_PASSWORD` minimal 12 karakter; provisioning hanya saat env diisi; rotasi kredensial sebelum demo | Product Owner |
+| R-15 | Landing statis lama masih terdeploy dan menimpa situs Laravel | 2 | 3 | 6 | Rendah | Workflow GitHub Pages dihapus; `landing/` ditandai arsip; deployment hanya melalui Docker Compose + Caddy | Tim |
 
 ---
 
@@ -524,6 +540,8 @@ Dokumen ini disetujui apabila:
 | BR-12 | FR-SYS-07 sampai FR-SYS-12; NFR-11 sampai NFR-14 |
 | BR-13 | NFR-07 sampai NFR-10 |
 | BR-14 | Lampiran data PRD; NFR-13 |
+| BR-15 | FR-ADM-01 sampai FR-ADM-10 |
+| BR-16 | FR-ADM-04 sampai FR-ADM-07 |
 
 ---
 
@@ -541,4 +559,4 @@ Dokumen ini disetujui apabila:
 
 ---
 
-**Akhir Dokumen — KUMI-BRD-001 v1.0**
+**Akhir Dokumen — KUMI-BRD-001 v1.1**

@@ -89,6 +89,28 @@ def other_headers(other_user):
 
 
 @pytest.fixture()
+def admin_user(db_session):
+    record = User(
+        google_id=None,
+        email="admin@example.com",
+        name="Admin Kumi",
+        password_hash=None,
+        role="admin",
+        is_active=True,
+    )
+    db_session.add(record)
+    db_session.commit()
+    db_session.refresh(record)
+    return record
+
+
+@pytest.fixture()
+def admin_headers(admin_user):
+    token, _ = create_access_token(admin_user.id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
 def seed_achievements(db_session):
     rows = [
         Achievement(

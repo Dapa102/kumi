@@ -4,8 +4,11 @@ Catatan perubahan per sprint setelah audit dan redesign UI.
 Rencana ada di [`11-sprint-plan.md`](11-sprint-plan.md), arah desain di
 [`10-ui-redesign.md`](10-ui-redesign.md).
 
-**Periode:** 7 Desember 2026
-**Status:** Sprint 1–4 selesai (verifikasi lokal lulus)
+**Periode:** 7–12 Desember 2026
+**Status:** Sprint 1–5 selesai (verifikasi lokal lulus)
+
+Status terkini dan urutan tahap lanjutan ada di
+[`16-status-dan-rencana-lanjutan.md`](16-status-dan-rencana-lanjutan.md).
 
 Dokumentasi pendukung untuk tim/operasional:
 [`13-api-reference.md`](13-api-reference.md) (semua endpoint REST + GraphQL) dan
@@ -155,6 +158,50 @@ Dokumentasi pendukung untuk tim/operasional:
 
 Catatan: `ruff` dijalankan dengan `--no-cache` karena cache lama di lingkungan
 pengembangan dimiliki user lain.
+
+## Sprint 5 — Web Laravel & Konsol Admin
+
+**Tujuan:** menyediakan landing page resmi dan konsol operasional tanpa
+mengekspos JWT admin ke browser.
+
+### Backend (FastAPI)
+- `users.role`, `users.is_active`, `users.last_login_at`; migrasi Alembic
+  `0002_admin_fields`.
+- Dependency `get_current_admin`; setiap request membaca ulang role/status.
+- Endpoint `/api/v1/admin/**`: overview, pengguna, tugas, badge, dialog.
+- Aturan pengamanan: admin tidak dapat menurunkan/menonaktifkan diri sendiri;
+  admin aktif terakhir tidak dapat hilang; akun nonaktif langsung ditolak.
+- Provisioning admin dari `ADMIN_EMAIL`, `ADMIN_PASSWORD` (min. 12 karakter),
+  `ADMIN_NAME` saat startup.
+- Test baru `tests/test_admin.py`; total backend **67 passed**.
+
+### Web (Laravel 13)
+- Aplikasi baru di `webapp/` dengan Blade + CSS khusus admin.
+- Landing page dikonversi dari `landing/index.html`.
+- Tautan Admin dihapus dari navigasi dan footer; konsol hanya dapat dibuka
+  langsung melalui `/admin/login` dan di-`Disallow` pada `robots.txt`.
+- `KumiApi` client server-to-server; `KumiApiException` dipetakan ke pesan form.
+- Middleware `EnsureAdmin`; sesi server-side; route admin lengkap.
+- Halaman: login, ringkasan, pengguna (daftar/detail/ubah), tugas, badge, dan
+  dialog.
+- `webapp/Dockerfile` multi-stage + entrypoint cache; health check.
+- Feature test dengan `Http::fake`; total **17 passed**; Pint bersih.
+
+### Deployment
+- Service `web` ditambahkan ke Compose produksi dan development.
+- Caddy memisahkan `WEB_DOMAIN` (Laravel) dan `API_DOMAIN` (FastAPI).
+- Variabel baru: `APP_KEY`, `WEB_DOMAIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+  `ADMIN_NAME`, `KUMI_API_URL`.
+- Workflow GitHub Pages dihapus; `landing/` ditandai sebagai arsip desain.
+
+### Hasil verifikasi
+| Pemeriksaan | Hasil |
+|---|---|
+| `pytest -q` (backend) | 67 passed |
+| `ruff check` + `ruff format --check` | bersih |
+| Migrasi SQLite `0001 → 0002` | berhasil; kolom role/is_active/last_login_at + index |
+| `php artisan test` (Laravel) | 17 passed |
+| `./vendor/bin/pint --test` | bersih |
 
 ---
 

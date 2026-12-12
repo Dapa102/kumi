@@ -77,6 +77,24 @@ class TaskItem {
   final bool isCompleted;
   final DateTime? completedAt;
 
+  TaskItem copyWith({
+    String? title,
+    String? description,
+    DateTime? dueTime,
+    bool? isCompleted,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
+  }) {
+    return TaskItem(
+      id: id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      dueTime: dueTime ?? this.dueTime,
+      isCompleted: isCompleted ?? this.isCompleted,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
+    );
+  }
+
   bool get isOverdue => !isCompleted && dueTime.isBefore(DateTime.now());
 
   bool get isDueSoon {

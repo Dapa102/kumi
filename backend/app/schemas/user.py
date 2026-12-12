@@ -17,6 +17,7 @@ class UserProfile(ORMModel):
     email: EmailStr
     name: str
     picture_url: str | None = None
+    role: str = "user"
     current_streak: int
     last_completed_date: date | None = None
     created_at: UtcDateTime

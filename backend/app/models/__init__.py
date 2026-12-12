@@ -4,6 +4,7 @@ from app.models.achievement import Achievement, UserAchievement
 from app.models.base import (
     CRITERIA_TYPES,
     DIALOG_CONTEXTS,
+    USER_ROLES,
     Base,
     BigIntFK,
     BigIntPK,
@@ -22,6 +23,7 @@ __all__ = [
     "DIALOG_CONTEXTS",
     "KumiDialog",
     "Task",
+    "USER_ROLES",
     "User",
     "UserAchievement",
     "utcnow",

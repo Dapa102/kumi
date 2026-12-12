@@ -28,6 +28,34 @@ jobs:
       - name: Test
         run: pytest -q
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: intl, mbstring, curl, xml, zip
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: webapp/vendor
+          key: composer-${{ hashFiles('webapp/composer.lock') }}
+          restore-keys: composer-
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Format check
+        run: ./vendor/bin/pint --test
+      - name: Test
+        run: php artisan test
+
   flutter:
     runs-on: ubuntu-latest
     steps:
@@ -48,7 +76,7 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
-    needs: backend
+    needs: [backend, web]
     steps:
       - uses: actions/checkout@v4
       - name: Validate production compose
@@ -58,6 +86,8 @@ jobs:
           MARIADB_USER: kumi_app
           MARIADB_PASSWORD: ci-app
           JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+          APP_KEY: base64:ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci=
+          WEB_DOMAIN: example.com
           API_DOMAIN: api.example.com
         run: docker compose -f deploy/docker-compose.yml config > /dev/null
       - name: Validate development compose
@@ -65,6 +95,9 @@ jobs:
           MARIADB_ROOT_PASSWORD: ci-root
           MARIADB_PASSWORD: ci-app
           JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+          APP_KEY: base64:ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci=
         run: docker compose -f deploy/docker-compose.dev.yml config > /dev/null
       - name: Build API image
         run: docker build -t kumi-api:ci ./backend
+      - name: Build web image
+        run: docker build -t kumi-web:ci ./webapp

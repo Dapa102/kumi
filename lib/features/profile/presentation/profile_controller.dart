@@ -15,6 +15,9 @@ class ProfileController extends ChangeNotifier {
   List<Achievement> _achievements = const [];
   bool _loading = false;
   String? _error;
+  DateTime? _loadedAt;
+
+  static const _cacheTtl = Duration(seconds: 30);
 
   UserProfile? get profile => _profile;
   List<Achievement> get achievements => _achievements;
@@ -22,7 +25,13 @@ class ProfileController extends ChangeNotifier {
   String? get error => _error;
   int get earnedCount => _achievements.where((item) => item.earned).length;
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
+    if (!force &&
+        _loadedAt != null &&
+        DateTime.now().difference(_loadedAt!) < _cacheTtl) {
+      return;
+    }
+
     _loading = true;
     _error = null;
     notifyListeners();
@@ -34,6 +43,7 @@ class ProfileController extends ChangeNotifier {
       ]);
       _profile = results[0] as UserProfile;
       _achievements = results[1] as List<Achievement>;
+      _loadedAt = DateTime.now();
     } on ApiException catch (error) {
       if (error.isUnauthorized) {
         await _auth.handleExpiredSession();

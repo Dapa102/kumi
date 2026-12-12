@@ -1,6 +1,6 @@
 # Kumi — Skema Basis Data & ERD
 
-**Versi:** 1.0
+**Versi:** 1.1
 **DBMS:** MariaDB 11.4
 **Charset:** `utf8mb4` / `utf8mb4_unicode_ci`
 **Storage engine:** InnoDB
@@ -31,6 +31,9 @@
 │ name                 │
 │ picture_url          │
 │ password_hash        │
+│ role                 │
+│ is_active            │
+│ last_login_at        │
 │ current_streak       │
 │ last_completed_date  │
 │ created_at           │
@@ -98,7 +101,10 @@ yang masuk lewat Google Sign-In.
 | `email` | `VARCHAR(255)` | UQ | `NOT NULL`, `UNIQUE` | Email login; dipakai untuk identifikasi dan komunikasi |
 | `name` | `VARCHAR(100)` | — | `NOT NULL` | Nama tampilan; dapat diubah pengguna, tidak ditimpa otomatis oleh Google |
 | `picture_url` | `VARCHAR(512)` | — | `NULL` | URL foto profil Google |
-| `password_hash` | `VARCHAR(255)` | — | `NULL` | Hash scrypt untuk akun email/password; `NULL` untuk akun Google-only |
+| `password_hash` | `VARCHAR(255)` | — | `NULL` | Hash kata sandi (bcrypt/argon2) untuk akun email/password; `NULL` untuk akun Google-only |
+| `role` | `VARCHAR(20)` | IDX | `NOT NULL`, `DEFAULT 'user'` | Peran akses: `user` atau `admin`; dicek ulang setiap request |
+| `is_active` | `BOOLEAN` | — | `NOT NULL`, `DEFAULT TRUE` | Akun nonaktif tidak dapat login dan token lamanya ditolak |
+| `last_login_at` | `DATETIME` | — | `NULL` | Waktu login berhasil terakhir (UTC) |
 | `current_streak` | `INT UNSIGNED` | — | `NOT NULL`, `DEFAULT 0` | Cache jumlah hari berturut-turut dengan minimal satu tugas selesai |
 | `last_completed_date` | `DATE` | — | `NULL` | Tanggal (UTC) terakhir pengguna menyelesaikan tugas; dasar perhitungan streak |
 | `created_at` | `DATETIME` | — | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP` | Waktu pendaftaran |
@@ -110,6 +116,7 @@ yang masuk lewat Google Sign-In.
 - `email` unik untuk mencegah duplikasi akun bila `sub` berubah (kasus langka).
 - `password_hash` dan `google_id` sama-sama nullable: akun bisa dibuat lewat salah satu metode. Login Google tidak menautkan otomatis ke akun password berdasarkan email selama verifikasi email belum diaktifkan.
 - `name` sengaja tidak ditimpa saat login ulang agar hasil edit pengguna dihormati (lihat US-PROF-02).
+- `role` dan `is_active` dibaca ulang dari database pada setiap request agar perubahan admin berlaku segera.
 - `current_streak` adalah denormalisasi terkontrol; sumber kebenaran tetap `tasks.completed_at`, dan nilai ini dapat dihitung ulang.
 
 ### 3.2 `tasks`
@@ -207,6 +214,9 @@ CREATE TABLE users (
   name                VARCHAR(100)    NOT NULL,
   picture_url         VARCHAR(512)    NULL,
   password_hash       VARCHAR(255)    NULL,
+  role                VARCHAR(20)     NOT NULL DEFAULT 'user',
+  is_active           BOOLEAN         NOT NULL DEFAULT TRUE,
+  last_login_at       DATETIME        NULL,
   current_streak      INT UNSIGNED    NOT NULL DEFAULT 0,
   last_completed_date DATE            NULL,
   created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -214,7 +224,8 @@ CREATE TABLE users (
                                       ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_google_id (google_id),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  KEY ix_users_role (role)
 ) ENGINE=InnoDB;
 
 CREATE TABLE tasks (
@@ -282,6 +293,7 @@ CREATE TABLE user_achievements (
 |---|---|---|---|
 | `users` | `uq_users_google_id` | `google_id` | Lookup utama saat login (setiap autentikasi) |
 | `users` | `uq_users_email` | `email` | Mencegah duplikasi; lookup alternatif |
+| `users` | `ix_users_role` | `role` | Filter admin dan perhitungan admin aktif |
 | `tasks` | `idx_tasks_user_due` | `(user_id, due_time)` | Query utama: daftar tugas pengguna diurutkan berdasarkan tenggat |
 | `tasks` | `idx_tasks_user_completed` | `(user_id, is_completed)` | Hitung tugas selesai/belum per pengguna |
 | `tasks` | `idx_tasks_completed_at` | `(completed_at)` | Agregasi harian untuk streak dan dataset ML |
@@ -371,10 +383,18 @@ INSERT INTO kumi_dialogs (context, text) VALUES
 
 ## 8. Migrasi & Versi Skema
 
-Untuk MVP, tabel dibuat melalui skrip inisialisasi saat container pertama kali dijalankan (`docker-entrypoint-initdb.d`) atau melalui `Base.metadata.create_all()` pada startup aplikasi. Rekomendasi jangka panjang:
+Skema dikelola dengan **Alembic**. Saat `AUTO_MIGRATE=true` (default), API
+menjalankan `alembic upgrade head` ketika startup.
 
-1. Tambahkan Alembic setelah skema stabil.
-2. Setiap perubahan destruktif wajib disertai backup dan catatan rollback.
+| Revisi | Isi |
+|---|---|
+| `0001_initial_schema` | Tabel `users`, `tasks`, `achievements`, `user_achievements`, `kumi_dialogs` |
+| `0002_admin_fields` | Kolom `users.role`, `users.is_active`, `users.last_login_at` + indeks `ix_users_role` |
+
+Perubahan berikutnya:
+
+1. Setiap perubahan skema harus berupa revisi Alembic baru (bukan `create_all`).
+2. Perubahan destruktif wajib disertai backup dan catatan rollback.
 3. Perubahan aditif (kolom nullable, indeks baru) aman dilakukan tanpa downtime.
 
 **Catatan untuk dataset ML (masa depan):** tabel `tasks` sudah memuat sinyal yang cukup untuk melatih model prioritas atau prediksi penyelesaian. Bila volume data bertambah, pertimbangkan tabel turunan `task_events` (append-only) untuk mencatat setiap perubahan status tanpa mengubah data operasional.

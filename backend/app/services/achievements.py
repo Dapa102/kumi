@@ -9,9 +9,10 @@ from app.services.gamification import evaluate_achievements, recalculate_streak
 
 
 def list_achievements(db: Session, user: User, *, tz_offset_minutes: int = 0) -> AchievementList:
-    recalculate_streak(db, user, tz_offset_minutes=tz_offset_minutes)
-    evaluate_achievements(db, user)
-    db.commit()
+    streak_changed = recalculate_streak(db, user, tz_offset_minutes=tz_offset_minutes)
+    awarded = evaluate_achievements(db, user)
+    if streak_changed or awarded:
+        db.commit()
 
     earned_map = {
         row.achievement_id: row.earned_at

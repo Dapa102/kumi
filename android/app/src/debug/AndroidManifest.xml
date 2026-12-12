@@ -4,4 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Local backends are usually plain HTTP (10.0.2.2 or a LAN IP).
+         This stays in debug/profile builds only; release builds keep the
+         platform default and require HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

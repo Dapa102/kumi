@@ -17,9 +17,9 @@ from app.graphql.context import get_context
 from app.graphql.schema import schema as graphql_schema
 from app.middleware import RateLimitMiddleware, RequestContextMiddleware
 from app.migrations import run_migrations
-from app.routers import achievements, auth, kumi, tasks, user
+from app.routers import achievements, admin, auth, kumi, tasks, user
 from app.schemas import HealthOut
-from app.seed import seed
+from app.seed import seed, seed_admin
 from app.services.errors import ServiceError
 
 logging.basicConfig(
@@ -39,6 +39,9 @@ async def lifespan(app: FastAPI):
         logging.getLogger("kumi").info("auto_migrate disabled; skipping migrations")
     if settings.auto_seed:
         seed()
+    # The operations account is not demo data: provision it whenever it is
+    # configured, even if AUTO_SEED is disabled.
+    seed_admin()
     yield
 
 
@@ -72,6 +75,7 @@ app.include_router(user.router)
 app.include_router(tasks.router)
 app.include_router(kumi.router)
 app.include_router(achievements.router)
+app.include_router(admin.router)
 
 graphql_router = GraphQLRouter(
     graphql_schema,

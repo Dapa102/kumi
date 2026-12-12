@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     cors_origins: str = "http://localhost:8080"
 
+    # Bootstrap admin for the operations console. Leave empty to disable the
+    # automatic provisioning. When set, the account is created (or promoted)
+    # on startup and the configured password is enforced.
+    admin_email: str = ""
+    admin_password: str = ""
+    admin_name: str = "Admin Kumi"
+
     # Seed achievements/dialogs on startup (idempotent). Disable in tests.
     auto_seed: bool = True
 
@@ -40,6 +47,17 @@ class Settings(BaseSettings):
                 "JWT_SECRET wajib diisi minimal 32 karakter. "
                 "Jalankan `openssl rand -hex 32` lalu isi di .env."
             )
+
+        self.admin_email = self.admin_email.strip().lower()
+        self.admin_name = self.admin_name.strip() or "Admin Kumi"
+        if self.admin_email or self.admin_password:
+            if not self.admin_email or not self.admin_password:
+                raise ValueError(
+                    "ADMIN_EMAIL dan ADMIN_PASSWORD harus diisi bersamaan "
+                    "untuk mengaktifkan akun admin awal."
+                )
+            if len(self.admin_password) < 12:
+                raise ValueError("ADMIN_PASSWORD minimal 12 karakter.")
         return self
 
 

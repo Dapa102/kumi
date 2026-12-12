@@ -39,8 +39,46 @@ services:
       AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
       DEFAULT_TZ_OFFSET_MINUTES: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
       TZ: ${TZ:-Asia/Jakarta}
+      # Bootstrap operations account. Provisioned on startup when both are set.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin Kumi}
     expose:
       - "8000"
+    networks:
+      - kumi-net
+
+  web:
+    build:
+      context: ../webapp
+    container_name: kumi-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Kumi}
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi (php artisan key:generate --show)}
+      APP_DEBUG: "false"
+      APP_URL: https://${WEB_DOMAIN}
+      APP_TIMEZONE: ${TZ:-Asia/Jakarta}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: en
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      SESSION_DRIVER: file
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_SAME_SITE: lax
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      # Server-to-server API URL: the admin JWT never reaches the browser.
+      KUMI_API_URL: http://api:8000
+      KUMI_API_TIMEOUT: ${KUMI_API_TIMEOUT:-10}
+      KUMI_TZ_OFFSET: ${DEFAULT_TZ_OFFSET_MINUTES:-420}
+      TZ: ${TZ:-Asia/Jakarta}
+    expose:
+      - "80"
     networks:
       - kumi-net
 
@@ -51,7 +89,10 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      web:
+        condition: service_started
     environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?WEB_DOMAIN wajib diisi, mis. example.com}
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN wajib diisi, mis. api.example.com}
     ports:
       - "80:80"

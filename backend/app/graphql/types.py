@@ -69,6 +69,7 @@ class UserType:
     email: str
     name: str
     picture_url: str | None
+    role: str
     current_streak: int
     created_at: datetime
 
@@ -185,6 +186,7 @@ def user_public_to_type(user: UserPublic) -> UserType:
         email=user.email,
         name=user.name,
         picture_url=user.picture_url,
+        role=user.role,
         current_streak=user.current_streak,
         created_at=user.created_at,
     )
@@ -196,6 +198,7 @@ def user_model_to_type(user: User) -> UserType:
         email=user.email,
         name=user.name,
         picture_url=user.picture_url,
+        role=user.role,
         current_streak=user.current_streak,
         created_at=user.created_at,
     )
@@ -207,6 +210,7 @@ def profile_to_type(profile: UserProfile) -> UserProfileType:
         email=profile.email,
         name=profile.name,
         picture_url=profile.picture_url,
+        role=profile.role,
         current_streak=profile.current_streak,
         created_at=profile.created_at,
         last_completed_date=profile.last_completed_date,

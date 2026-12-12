@@ -174,6 +174,12 @@ class AuthRepository {
     _api.setToken(result.accessToken);
   }
 
+  Future<bool> restoreSession() async {
+    final token = await _storage.readToken();
+    _api.setToken(token);
+    return token != null && token.isNotEmpty;
+  }
+
   Future<void> restoreToken() async {
     final token = await _storage.readToken();
     _api.setToken(token);

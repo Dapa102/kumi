@@ -19,10 +19,13 @@ def build_profile(db: Session, user: User, tz_offset_minutes: int) -> UserProfil
     )
 
     today = local_today(tz_offset_minutes)
-    recalculate_streak(db, user, today=today, tz_offset_minutes=tz_offset_minutes)
-    evaluate_achievements(db, user)
-    db.commit()
-    db.refresh(user)
+    streak_changed = recalculate_streak(db, user, today=today, tz_offset_minutes=tz_offset_minutes)
+    awarded = evaluate_achievements(db, user)
+    # Only write when something actually changed. Reading the home/profile
+    # screen should not commit on every request.
+    if streak_changed or awarded:
+        db.commit()
+        db.refresh(user)
 
     day_start, day_end = local_day_bounds_utc(today, tz_offset_minutes)
     completed_today = (
@@ -44,6 +47,7 @@ def build_profile(db: Session, user: User, tz_offset_minutes: int) -> UserProfil
         email=user.email,
         name=user.name,
         picture_url=user.picture_url,
+        role=user.role,
         current_streak=user.current_streak,
         last_completed_date=user.last_completed_date,
         created_at=user.created_at,

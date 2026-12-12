@@ -36,7 +36,26 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None:
         raise _unauthorized("UNAUTHORIZED", "Autentikasi diperlukan.")
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_DISABLED", "message": "Akun ini dinonaktifkan."},
+        )
     return user
+
+
+def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Allow only accounts whose database role is ``admin``.
+
+    The role is read from the database on every request so revoking it takes
+    effect immediately, even when the user still holds a valid JWT.
+    """
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN", "message": "Akses khusus admin."},
+        )
+    return current_user
 
 
 def utc_today() -> date:

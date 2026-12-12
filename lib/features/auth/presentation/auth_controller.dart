@@ -33,9 +33,12 @@ class AuthController extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     try {
-      await _repository.restoreToken();
-      final hasSession = await _repository.hasStoredSession();
-      _userName = await _storage.readUserName();
+      final results = await Future.wait<dynamic>([
+        _repository.restoreSession(),
+        _storage.readUserName(),
+      ]);
+      final hasSession = results[0] as bool;
+      _userName = results[1] as String?;
       _status = hasSession
           ? AuthStatus.authenticated
           : AuthStatus.unauthenticated;

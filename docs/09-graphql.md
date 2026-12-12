@@ -1,6 +1,6 @@
 # Kumi — GraphQL Hybrid API
 
-**Versi:** 1.0
+**Versi:** 1.1
 **Endpoint:** `POST /graphql`
 **Peran:** API utama aplikasi Flutter. REST tetap tersedia sebagai fallback dan untuk health check.
 
@@ -14,6 +14,7 @@ Kumi memakai dua transport di atas satu lapisan bisnis yang sama:
 |---|---|---|
 | GraphQL `/graphql` | Home, tugas, profil, achievement, dialog maskot, login | API utama |
 | REST `/api/v1/**` | Fallback klien, integrasi sederhana, dokumentasi OpenAPI | Tetap didukung |
+| REST `/api/v1/admin/**` | Konsol admin Laravel (server-to-server) | REST only |
 | REST `/health` | Health check Docker/Caddy/monitoring | Wajib |
 
 Semua resolver GraphQL dan router REST memanggil fungsi yang sama di
@@ -51,7 +52,7 @@ mutation Register($email: String!, $password: String!, $name: String!) {
     tokenType
     expiresIn
     isNewUser
-    user { id email name pictureUrl currentStreak createdAt }
+    user { id email name pictureUrl role isActive currentStreak createdAt }
   }
 }
 
@@ -59,7 +60,7 @@ mutation Login($email: String!, $password: String!) {
   loginWithPassword(email: $email, password: $password) {
     accessToken
     isNewUser
-    user { id email name }
+    user { id email name role isActive }
   }
 }
 ```
@@ -73,7 +74,7 @@ mutation LoginGoogle($idToken: String!) {
     tokenType
     expiresIn
     isNewUser
-    user { id email name pictureUrl currentStreak createdAt }
+    user { id email name pictureUrl role isActive currentStreak createdAt }
   }
 }
 ```
@@ -114,6 +115,8 @@ query Home($date: Date) {
       id
       email
       name
+      role
+      isActive
       currentStreak
       stats { totalTasks completedTasks completedToday completionRate }
     }
@@ -190,7 +193,13 @@ enum TaskStatus { ALL PENDING COMPLETED }
 enum DialogContext { MORNING AFTERNOON NIGHT TASK_DONE IDLE }
 ```
 
-### 3.4 Tipe waktu
+### 3.4 Peran dan konsol admin
+
+`UserProfile` dan `AuthPayload.user` memuat `role` serta `isActive`. GraphQL
+tidak menyediakan operasi admin; konsol Laravel memakai REST
+`/api/v1/admin/**` agar otorisasi, paginasi, dan audit lebih mudah dikontrol.
+
+### 3.5 Tipe waktu
 
 - `DateTime` adalah scalar khusus yang selalu serialisasi ke UTC dengan sufiks
   `Z`, contoh `2026-10-19T15:00:00Z`.

@@ -1,5 +1,12 @@
 # Kumi — Checklist Perbaikan Deployment Landing Page
 
+> **Status: arsip (12 Desember 2026).** Situs resmi kini disajikan oleh Laravel
+> (`webapp/`) di domain web, bukan GitHub Pages. Workflow Pages sudah dihapus.
+> Checklist deployment yang berlaku ada di
+> [`docs/02-architecture-deployment.md`](02-architecture-deployment.md) §7 dan
+> [`README.md`](../README.md#deployment-produksi). Dokumen ini dipertahankan
+> sebagai catatan audit historis.
+
 Dokumen ini adalah hasil audit pada 9 Desember 2026 dan berisi langkah perbaikan
 yang harus dijalankan **berurutan**. Centang satu per satu.
 

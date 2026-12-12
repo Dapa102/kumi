@@ -1,7 +1,9 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import EmailStr, TypeAdapter, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_EMAIL_ADAPTER = TypeAdapter(EmailStr)
 
 
 class Settings(BaseSettings):
@@ -50,6 +52,14 @@ class Settings(BaseSettings):
 
         self.admin_email = self.admin_email.strip().lower()
         self.admin_name = self.admin_name.strip() or "Admin Kumi"
+        if self.admin_email:
+            try:
+                _EMAIL_ADAPTER.validate_python(self.admin_email)
+            except ValueError as exc:
+                raise ValueError(
+                    "ADMIN_EMAIL bukan alamat email yang valid. Gunakan domain "
+                    "nyata (mis. admin@kumi.dev), bukan .local/.test."
+                ) from exc
         if self.admin_email or self.admin_password:
             if not self.admin_email or not self.admin_password:
                 raise ValueError(

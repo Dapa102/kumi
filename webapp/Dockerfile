@@ -16,7 +16,10 @@ RUN composer install \
     --prefer-dist
 
 COPY . .
-RUN composer dump-autoload --optimize --no-dev --no-interaction
+# A local bootstrap/cache may reference dev-only providers (laravel/boost)
+# that are absent with --no-dev. Clear it before regenerating the manifest.
+RUN rm -f bootstrap/cache/*.php \
+    && composer dump-autoload --optimize --no-dev --no-interaction
 
 # ---------------------------------------------------------------------------
 # Runtime

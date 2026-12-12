@@ -112,6 +112,8 @@ Aturan:
   ≥ 8 saat `DEBUG=true`), `ADMIN_NAME`.
 - Kredensial admin pengembangan diisi langsung di `deploy/.env` (tidak
   di-commit). Kata sandi pendek hanya berlaku saat `DEBUG=true`.
+- Pakai domain email valid (mis. `admin@kumi.dev`); `.local`/`.test` ditolak
+  validasi `EmailStr` sehingga login berakhir `422 Data tidak valid`.
 
 ---
 

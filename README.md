@@ -298,6 +298,8 @@ Aturannya:
   diisi; akun yang sudah ada dipromosikan menjadi `admin` dan diaktifkan.
 - `ADMIN_PASSWORD` minimal 12 karakter untuk produksi. Saat `DEBUG=true`
   (pengembangan lokal) minimal 8 karakter, sehingga `password` dapat dipakai.
+- Gunakan domain email yang valid, misalnya `admin@kumi.dev`. Domain khusus
+  seperti `.local` atau `.test` ditolak validasi `EmailStr` API.
 - Admin tidak dapat menurunkan peran atau menonaktifkan akun sendiri.
 - Sistem menolak perubahan yang menghilangkan admin aktif terakhir.
 - Akun nonaktif tidak dapat login; token lama langsung ditolak.

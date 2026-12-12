@@ -56,8 +56,13 @@ class Settings(BaseSettings):
                     "ADMIN_EMAIL dan ADMIN_PASSWORD harus diisi bersamaan "
                     "untuk mengaktifkan akun admin awal."
                 )
-            if len(self.admin_password) < 12:
-                raise ValueError("ADMIN_PASSWORD minimal 12 karakter.")
+            if len(self.admin_password) < 8:
+                raise ValueError("ADMIN_PASSWORD minimal 8 karakter.")
+            if len(self.admin_password) < 12 and not self.debug:
+                raise ValueError(
+                    "ADMIN_PASSWORD minimal 12 karakter. Kata sandi pendek "
+                    "hanya diizinkan saat DEBUG=true untuk pengembangan."
+                )
         return self
 
 

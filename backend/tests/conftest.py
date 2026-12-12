@@ -4,6 +4,12 @@ import os
 os.environ.setdefault("JWT_SECRET", "test-secret-" + "0" * 40)
 os.environ.setdefault("AUTO_SEED", "false")
 os.environ.setdefault("AUTO_MIGRATE", "false")
+# Keep tests isolated from the developer's .env: debug flags and real
+# database credentials must not leak into the suite.
+os.environ["DEBUG"] = "false"
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["ADMIN_EMAIL"] = ""
+os.environ["ADMIN_PASSWORD"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

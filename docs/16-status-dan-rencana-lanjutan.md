@@ -108,8 +108,10 @@ Aturan:
 - Saat memakai Docker, **hanya `deploy/.env`** yang berlaku.
 - Jangan commit `.env`, `vendor/`, `storage/`, `database/*.sqlite`, atau keystore.
 - Variabel wajib Docker: `MARIADB_*`, `JWT_SECRET`, `APP_KEY`, `WEB_DOMAIN`,
-  `API_DOMAIN`. Untuk admin: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (≥ 12 karakter),
-  `ADMIN_NAME`.
+  `API_DOMAIN`. Untuk admin: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (≥ 12 karakter;
+  ≥ 8 saat `DEBUG=true`), `ADMIN_NAME`.
+- Kredensial admin pengembangan diisi langsung di `deploy/.env` (tidak
+  di-commit). Kata sandi pendek hanya berlaku saat `DEBUG=true`.
 
 ---
 
@@ -122,7 +124,7 @@ Aturan:
 ```bash
 cd /home/dafarafi/pemob/project/kumi
 cp deploy/.env.example deploy/.env
-# isi seluruh nilai; ADMIN_PASSWORD minimal 12 karakter
+# isi seluruh nilai; ADMIN_PASSWORD minimal 12 karakter (8 saat DEBUG=true)
 COMPOSE=docker-compose make dev-up
 ```
 
@@ -295,7 +297,7 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 
 | Risiko | Mitigasi |
 |---|---|
-| Kredensial admin lemah/tertinggal | Wajib ≥ 12 karakter, rotasi sebelum demo, jangan commit `.env` |
+| Kredensial admin lemah/tertinggal | Produksi wajib ≥ 12 karakter; kata sandi pendek hanya saat `DEBUG=true`; rotasi sebelum demo; jangan commit `.env` |
 | API produksi belum live saat APK dirilis | Deploy C lebih dulu, isi `API_BASE_URL` dengan domain nyata |
 | APK debug-signed | Isi 4 secrets signing sebelum tag |
 | Sesi admin bocor | JWT hanya di sesi server; cookie `HttpOnly`/`Secure`; CSRF aktif |

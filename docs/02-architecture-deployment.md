@@ -476,7 +476,7 @@ File `deploy/.env` (tidak di-commit):
 | `APP_NAME` | Tidak | `Kumi` | Nama aplikasi web |
 | `KUMI_API_URL` | Tidak | `http://api:8000` | URL API internal untuk Laravel |
 | `ADMIN_EMAIL` | Ya* | `admin@example.com` | Akun admin awal; kosongkan untuk melewati provisioning |
-| `ADMIN_PASSWORD` | Ya* | acak ≥ 12 karakter | Kata sandi admin awal; wajib bila `ADMIN_EMAIL` diisi |
+| `ADMIN_PASSWORD` | Ya* | acak ≥ 12 karakter (≥ 8 saat `DEBUG=true`) | Kata sandi admin awal; wajib bila `ADMIN_EMAIL` diisi. Nilai pendek hanya untuk pengembangan |
 | `ADMIN_NAME` | Tidak | `Admin Kumi` | Nama tampilan admin awal |
 | `CORS_ORIGINS` | Tidak | kosong | Android tidak mengirim Origin; isi hanya bila butuh Flutter Web |
 | `AUTO_SEED` | Tidak | `true` | Seed achievement/dialog saat startup |
@@ -596,6 +596,7 @@ dipakai, isi daftar origin eksplisit (bukan `*` jika memakai cookie).
 - [ ] `/admin/login` dapat dibuka; login admin berhasil; non-admin ditolak
 - [ ] Landing page tidak menampilkan tautan ke `/admin/login`
 - [ ] `ADMIN_PASSWORD` bukan nilai contoh dan minimal 12 karakter
+      (`DEBUG=false`; kata sandi pendek seperti `password` hanya untuk lokal)
 - [ ] JWT admin tidak terlihat di localStorage/cookie yang dapat dibaca JS
 - [ ] Sertifikat HTTPS valid dan otomatis diperbarui
 - [ ] Port 8000 dan 3306 tidak terbuka ke publik (`sudo ss -tlnp`)

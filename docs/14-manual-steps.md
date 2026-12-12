@@ -16,7 +16,7 @@ Gunakan sebagai checklist. Centang satu per satu.
 | Seed 6 badge + 13 dialog | Membuat OAuth client Google |
 | Rate limit, request ID, security headers | Membuat keystore Android |
 | Test backend, Laravel, & Flutter (lokal/CI) | Mendaftarkan SHA-1 Android |
-| Provisioning admin dari environment | Mengisi `ADMIN_EMAIL`/`ADMIN_PASSWORD` yang kuat |
+| Provisioning admin dari environment | Mengisi `ADMIN_EMAIL`/`ADMIN_PASSWORD` yang kuat (boleh `password` saat `DEBUG=true`) |
 | Build & cache Laravel di Docker | Menyiapkan DNS domain web + API |
 | Backup database (`make backup`) | DNS domain + sertifikat (Caddy otomatis setelah DNS) |
 | Build image Docker | Upload ke Play Store / App Store |
@@ -63,7 +63,7 @@ CORS_ORIGINS=http://localhost:8080
 
 # Akun admin awal (opsional untuk lokal, wajib untuk demo)
 ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=<minimal 12 karakter>
+ADMIN_PASSWORD=<minimal 12 karakter; saat DEBUG=true cukup 8, mis. password>
 ADMIN_NAME=Admin Kumi
 ```
 

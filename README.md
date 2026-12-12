@@ -296,7 +296,8 @@ Aturannya:
 
 - Provisioning berjalan setiap startup bila `ADMIN_EMAIL` dan `ADMIN_PASSWORD`
   diisi; akun yang sudah ada dipromosikan menjadi `admin` dan diaktifkan.
-- `ADMIN_PASSWORD` minimal 12 karakter.
+- `ADMIN_PASSWORD` minimal 12 karakter untuk produksi. Saat `DEBUG=true`
+  (pengembangan lokal) minimal 8 karakter, sehingga `password` dapat dipakai.
 - Admin tidak dapat menurunkan peran atau menonaktifkan akun sendiri.
 - Sistem menolak perubahan yang menghilangkan admin aktif terakhir.
 - Akun nonaktif tidak dapat login; token lama langsung ditolak.
@@ -499,7 +500,7 @@ ulang).
 | `AUTO_MIGRATE` | Tidak | Default `true` |
 | `AUTO_SEED` | Tidak | Default `true`; badge + dialog |
 | `ADMIN_EMAIL` | Untuk admin | Akun admin awal |
-| `ADMIN_PASSWORD` | Untuk admin | Minimal 12 karakter |
+| `ADMIN_PASSWORD` | Untuk admin | Minimal 12 karakter (8 saat `DEBUG=true`) |
 | `ADMIN_NAME` | Tidak | Nama tampilan admin |
 | `CORS_ORIGINS` | Tidak | Kosongkan untuk mobile-only |
 | `DEFAULT_TZ_OFFSET_MINUTES` | Tidak | Default `420` |

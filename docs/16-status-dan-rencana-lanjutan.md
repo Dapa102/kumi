@@ -22,16 +22,16 @@ UAT perangkat, dan publikasi APK.
 
 | Area | Status | Bukti audit 14 Desember 2026 |
 |---|---|---|
-| Aplikasi Flutter | ✅ Selesai kode | 19 test lulus; `flutter analyze` tanpa error/warning (22 info deprecation) |
+| Aplikasi Flutter | ✅ Selesai kode | 37 test lulus (repository REST, auth, widget); `flutter analyze` tanpa error/warning (22 info deprecation) |
 | API FastAPI | ✅ Selesai kode | 72 pytest lulus; ruff bersih; migrasi `0001 → 0002` |
-| Web Laravel (landing + admin) | ✅ Selesai kode + QA browser | 18 feature test lulus; Pint bersih; seluruh alur admin (filter, detail, ubah, hapus, CRUD badge/dialog, logout) terverifikasi |
+| Web Laravel (landing + admin) | ✅ Selesai kode + QA browser | 26 feature test lulus; Pint bersih; seluruh alur admin (filter, detail, ubah, hapus, CRUD badge/dialog, logout, error API) terverifikasi |
 | Docker Compose dev/produksi | ✅ Siap | Compose v2.39.2; stack dev berjalan (`db`, `api`, `web`); web di `:8080` |
 | Dokumentasi | ✅ Diperbarui | BRD/PRD v1.1, arsitektur v2.1, API reference v1.3, dokumen ini v1.2 |
 | Google Sign-In | 🟡 Terkonfigurasi, belum diuji perangkat | Web client ID ada di `deploy/.env`, `backend/.env`, dan container API; endpoint menolak token invalid dengan `401 INVALID_GOOGLE_TOKEN` |
 | Deploy produksi | ⬜ Belum | `dbluesc.site` masih GitHub Pages; `/admin/login` 404; `api.dbluesc.site` belum ada di DNS |
 | Rilis APK | ⬜ Belum | 0 tag, 0 GitHub Release; signing secrets/variables sudah disiapkan |
 | UAT browser & perangkat | 🟡 Browser ✅, perangkat ⬜ | Semua checklist admin lulus lokal; UAT perangkat belum |
-| CI GitHub Actions | ✅ Hijau | Run `958ebdb` sukses (backend, web, flutter, docker) |
+| CI GitHub Actions | ✅ Hijau | Run `4e173e2` sukses (backend, web, flutter, docker) |
 
 **Kesimpulan satu baris:** proyek siap dipakai di lokal, panel admin sudah
 lolos QA browser, dan CI hijau; tetapi belum siap diumumkan sebagai rilis
@@ -51,6 +51,8 @@ publik karena produksi, Google Sign-In perangkat, dan APK belum diverifikasi.
 - Pengaturan alamat server dari layar masuk + tes koneksi.
 - GraphQL sebagai transport utama, REST sebagai fallback (`USE_GRAPHQL`).
 - Tampilan memakai warna solid; gradasi latar login/splash/dialog sudah dihapus.
+- 37 test: widget (TaskCard, progress bar, badge), repository REST, GraphQL,
+  auth (simpan/hapus token), dan pengaturan server.
 
 ### 2.2 API (FastAPI)
 
@@ -73,6 +75,9 @@ publik karena produksi, Google Sign-In perangkat, dan APK belum diverifikasi.
 - Halaman: ringkasan, pengguna (daftar/detail/ubah), tugas, badge, dialog.
 - `robots.txt` memblokir `/admin`; halaman admin `noindex, nofollow`.
 - Layout responsif desktop/mobile.
+- 26 feature test: auth admin, landing, filter/paginasi, detail/ubah pengguna,
+  hapus tugas, CRUD badge/dialog, konflik `409`, error `403`/`500`, token
+  kedaluwarsa, dan `noindex`.
 
 Hasil verifikasi lokal 14 Desember 2026:
 
@@ -154,6 +159,32 @@ database lewat container API.
    penonaktifan akun (login dan token lama ditolak), filter/hapus tugas,
    CRUD badge termasuk duplikat, CRUD dialog, logout, serta pengecekan tidak
    ada JWT di HTML dan cookie sesi ber-`HttpOnly`.
+9. **Cakupan test diperluas agar hasilnya valid dan regresi tertangkap.**
+   Sebelumnya Flutter hanya punya 19 test (kebanyakan widget) dan Laravel 18
+   feature test. Ditambahkan 18 test Flutter dan 8 test Laravel (rincian §2.6).
+
+### 2.6 Cakupan pengujian per 14 Desember 2026
+
+| Suite | Jumlah | Cakupan utama |
+|---|---|---|
+| Backend `pytest` | 72 | Auth, tugas, profil, streak, badge, dialog, GraphQL, admin, config |
+| Laravel `php artisan test` | 26 | Login admin, landing, filter/paginasi, detail/ubah pengguna, hapus tugas, CRUD badge/dialog, konflik `409`, error `403`/`500`, token kedaluwarsa, `noindex` |
+| Flutter `flutter test` | 37 | Widget TaskCard/progress/badge, repository GraphQL, repository REST (filter, CRUD, gamifikasi, error), auth (token tersimpan/terhapus), pengaturan server |
+| Total | **135** | Semua lulus di lingkungan lokal |
+
+Perintah verifikasi:
+
+```bash
+make test                 # backend + Laravel + Flutter
+cd backend && .venv/bin/ruff check app tests
+cd webapp && ./vendor/bin/pint --test
+flutter analyze
+```
+
+QA browser tambahan dijalankan terhadap stack Docker lokal (bukan mock):
+login admin, filter/detail/ubah pengguna, tolak akun non-admin, nonaktifkan
+akun, filter/hapus tugas, CRUD badge/dialog, logout, dan pengecekan cookie
+sesi — 19 pemeriksaan lulus.
 
 ---
 
@@ -396,9 +427,9 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 - [ ] Notifikasi lokal muncul di perangkat uji.
 - [ ] APK bertanda tangan tersedia di GitHub Release dan dapat diunduh dari
       landing.
-- [x] `pytest` (72), `php artisan test` (18), `pint`, `flutter analyze`, dan
-      `flutter test` (19) lulus di lingkungan lokal.
-- [x] CI GitHub Actions hijau pada commit `958ebdb`.
+- [x] `pytest` (72), `php artisan test` (26), `pint`, `flutter analyze`, dan
+      `flutter test` (37) lulus di lingkungan lokal.
+- [x] CI GitHub Actions hijau pada commit `4e173e2`.
 - [x] Tidak ada secret pada repositori.
 - [ ] README dan dokumen status ini diperbarui pada commit rilis.
 

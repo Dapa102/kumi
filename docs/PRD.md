@@ -819,7 +819,7 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 | 5 | Streak dan minimal dua badge dapat dibuktikan | 🟠 (kode ada; perangkat belum) |
 | 6 | Tap maskot menampilkan dialog backend; fallback offline bekerja | 🟠 (kode ada; perangkat belum) |
 | 7 | Aplikasi terpasang mengakses API publik via HTTPS | ⚪ |
-| 8 | `pytest` lulus | ✅ 35 test |
+| 8 | `pytest` lulus | ✅ 72 test |
 | 9 | `flutter analyze` bersih dan `flutter test` lulus | ✅ |
 | 10 | README memuat langkah menjalankan dari nol | ⚪ (masih README default) |
 | 11 | Kode implementasi tersimpan di Git remote | ⚪ (belum di-commit) |
@@ -849,9 +849,9 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 
 | Lapisan | Cakupan | Alat | Status |
 |---|---|---|---|
-| Unit/API backend | Auth, task, profile, streak, badge, dialog, admin | `pytest` | ✅ 67 test |
-| Widget Flutter | TaskCard, progress bar, badge tile, server config | `flutter test` | ✅ |
-| Feature web | Landing, login admin, CRUD admin (HTTP fake) | `php artisan test` | ✅ 17 test |
+| Unit/API backend | Auth, task, profile, streak, badge, dialog, admin | `pytest` | ✅ 72 test |
+| Widget & repository Flutter | TaskCard, progress bar, badge tile, GraphQL/REST, auth, server config | `flutter test` | ✅ 37 test |
+| Feature web | Landing, login admin, CRUD admin, error API (HTTP fake) | `php artisan test` | ✅ 26 test |
 | Integration | API + MariaDB + Flutter | Belum ada | ⚪ |
 | Device/E2E | Login Google, notifikasi, navigasi | Manual/UAT | ⚪ |
 | Non-functional | Performa, aksesibilitas, keamanan | Manual/audit | ⚪ |
@@ -876,10 +876,10 @@ Keputusan instrumentasi harus mempertimbangkan privasi dan tidak boleh mencatat 
 | Notification | Selesaikan tugas | Notifikasi dibatalkan | ⚪ |
 | Deployment | Buka `/health` publik | `200` dan DB `ok` | ⚪ |
 | Security | Akses tugas pengguna lain | `404` | ✅ (test) |
-| Web | Buka landing page | Tautan Admin tersedia; aset dimuat | ⚪ |
-| Admin | Login admin valid / non-admin | Dashboard tampil / ditolak dengan pesan | ⚪ |
+| Web | Buka landing page | Tautan admin tidak ada; aset dimuat | ✅ (test + lokal) |
+| Admin | Login admin valid / non-admin | Dashboard tampil / ditolak dengan pesan | ✅ (test + lokal) |
 | Admin | Nonaktifkan pengguna | Akun tidak bisa login; token lama ditolak | ✅ (test) |
-| Admin | Ubah badge/dialog | Validasi berjalan; data tersimpan | ✅ (test) |
+| Admin | Filter/ubah pengguna, hapus tugas, CRUD badge/dialog, logout | Data konsisten; error API ditampilkan; sesi sesuai | ✅ (test + lokal) |
 
 ### 14.3 Perintah Verifikasi
 

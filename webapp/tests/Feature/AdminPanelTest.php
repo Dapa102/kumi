@@ -38,6 +38,19 @@ class AdminPanelTest extends TestCase
         ];
     }
 
+    private function achievementPayload(): array
+    {
+        return [
+            'id' => 3,
+            'code' => 'task_10',
+            'name' => 'Sepuluh Tugas',
+            'description' => 'Selesaikan 10 tugas',
+            'icon' => 'badge_ten',
+            'criteria_type' => 'total_completed',
+            'criteria_value' => 10,
+        ];
+    }
+
     public function test_user_list_forwards_filters_and_renders_rows(): void
     {
         Http::fake([
@@ -217,6 +230,191 @@ class AdminPanelTest extends TestCase
 
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && $request->data()['is_active'] === false);
+    }
+
+    public function test_invalid_list_filters_are_dropped_before_calling_api(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/users*' => Http::response(['items' => [], 'total' => 0]),
+            '*/api/v1/admin/tasks*' => Http::response(['items' => [], 'total' => 0]),
+        ]);
+
+        $this->withSession($this->adminSession())
+            ->get('/admin/users?q=rani&role=root&active=2')
+            ->assertOk();
+
+        $this->withSession($this->adminSession())
+            ->get('/admin/tasks?q=kumi&status=bogus')
+            ->assertOk();
+
+        Http::assertSent(function (Request $request) {
+            if (! str_contains($request->url(), '/api/v1/admin/users')) {
+                return true;
+            }
+            $query = [];
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return $query['q'] === 'rani'
+                && ! isset($query['role'])
+                && ! isset($query['active']);
+        });
+
+        Http::assertSent(function (Request $request) {
+            if (! str_contains($request->url(), '/api/v1/admin/tasks')) {
+                return true;
+            }
+            $query = [];
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return $query['q'] === 'kumi' && $query['status'] === 'all';
+        });
+    }
+
+    public function test_user_update_requires_at_least_one_change(): void
+    {
+        Http::fake();
+
+        $response = $this->from('/admin/users/2')
+            ->withSession($this->adminSession())
+            ->patch('/admin/users/2', []);
+
+        $response->assertRedirect('/admin/users/2');
+        $response->assertSessionHasErrors(['api' => 'Pilih minimal satu perubahan.']);
+        Http::assertNothingSent();
+    }
+
+    public function test_achievement_update_and_delete_send_api_calls(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/achievements/3' => Http::sequence()
+                ->push($this->achievementPayload())
+                ->push([], 204),
+        ]);
+
+        $payload = [
+            'code' => 'task_10',
+            'name' => 'Sepuluh Tugas',
+            'description' => 'Selesaikan 10 tugas',
+            'icon' => 'badge_ten',
+            'criteria_type' => 'total_completed',
+            'criteria_value' => 10,
+        ];
+
+        $this->withSession($this->adminSession())
+            ->put('/admin/achievements/3', $payload)
+            ->assertRedirect(route('admin.achievements.index'))
+            ->assertSessionHas('status');
+
+        $this->withSession($this->adminSession())
+            ->delete('/admin/achievements/3')
+            ->assertRedirect(route('admin.achievements.index'))
+            ->assertSessionHas('status');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/api/v1/admin/achievements/3'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/api/v1/admin/achievements/3'));
+    }
+
+    public function test_achievement_edit_is_not_found_for_missing_row(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/achievements' => Http::response([$this->achievementPayload()]),
+        ]);
+
+        $this->withSession($this->adminSession())
+            ->get('/admin/achievements/999/edit')
+            ->assertNotFound();
+    }
+
+    public function test_duplicate_achievement_conflict_keeps_session(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/achievements' => Http::response([
+                'detail' => [
+                    'code' => 'CONFLICT',
+                    'message' => 'Kode badge sudah digunakan.',
+                ],
+            ], 409),
+        ]);
+
+        $response = $this->from('/admin/achievements/create')
+            ->withSession($this->adminSession())
+            ->post('/admin/achievements', [
+                'code' => 'task_10',
+                'name' => 'Sepuluh Tugas',
+                'description' => 'Selesaikan 10 tugas',
+                'icon' => 'badge_ten',
+                'criteria_type' => 'total_completed',
+                'criteria_value' => 10,
+            ]);
+
+        $response->assertRedirect('/admin/achievements/create');
+        $response->assertSessionHasErrors(['api' => 'Kode badge sudah digunakan.']);
+        $response->assertSessionHas('admin_token', 'jwt-token');
+    }
+
+    public function test_dialog_update_and_delete_send_api_calls(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/dialogs/5' => Http::sequence()
+                ->push(['id' => 5], 200)
+                ->push([], 204),
+        ]);
+
+        $this->withSession($this->adminSession())
+            ->put('/admin/dialogs/5', [
+                'context' => 'night',
+                'text' => 'Waktunya istirahat.',
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.dialogs.index'));
+
+        $this->withSession($this->adminSession())
+            ->delete('/admin/dialogs/5')
+            ->assertRedirect(route('admin.dialogs.index'));
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->data()['context'] === 'night'
+            && $request->data()['is_active'] === true);
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/api/v1/admin/dialogs/5'));
+    }
+
+    public function test_generic_server_error_is_surfaced_without_logout(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/overview' => Http::response([
+                'detail' => [
+                    'code' => 'INTERNAL_ERROR',
+                    'message' => 'Terjadi kesalahan pada server.',
+                ],
+            ], 500),
+        ]);
+
+        $response = $this->from('/admin')
+            ->withSession($this->adminSession())
+            ->get('/admin');
+
+        $response->assertRedirect('/admin');
+        $response->assertSessionHasErrors(['api' => 'Terjadi kesalahan pada server.']);
+        $response->assertSessionHas('admin_token', 'jwt-token');
+    }
+
+    public function test_admin_pages_are_noindex(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/overview' => Http::response([
+                'stats' => [],
+                'recent_users' => [],
+                'recent_tasks' => [],
+            ]),
+        ]);
+
+        $this->withSession($this->adminSession())
+            ->get('/admin')
+            ->assertOk()
+            ->assertSee('noindex, nofollow', false);
     }
 
     public function test_expired_api_token_clears_session_and_returns_to_login(): void

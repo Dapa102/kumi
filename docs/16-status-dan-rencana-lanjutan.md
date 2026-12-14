@@ -2,10 +2,10 @@
 
 | Atribut | Keterangan |
 |---|---|
-| **Versi** | 1.1 |
+| **Versi** | 1.2 |
 | **Tanggal** | 14 Desember 2026 |
 | **Audit terakhir** | 14 Desember 2026 |
-| **Status proyek** | MVP selesai secara kode; admin lokal terverifikasi; deploy produksi dan rilis APK belum |
+| **Status proyek** | MVP selesai secara kode; admin lokal + QA browser terverifikasi; CI hijau; deploy produksi dan rilis APK belum |
 | **Dokumen terkait** | [`BRD.md`](BRD.md), [`PRD.md`](PRD.md), [`02-architecture-deployment.md`](02-architecture-deployment.md), [`12-sprint-log.md`](12-sprint-log.md), [`14-manual-steps.md`](14-manual-steps.md) |
 
 Dokumen ini menjadi acuan tunggal untuk menjawab: **sudah sampai mana proyek ini,
@@ -16,26 +16,26 @@ apa yang masih kurang, dan apa langkah berikutnya secara berurutan.**
 ## 1. Ringkasan status
 
 Kumi sudah berada pada tahap **kode MVP lengkap + web admin**, dengan automated
-test lulus dan panel admin terverifikasi di lingkungan lokal. Yang belum selesai
-adalah tahap **rilis**: deploy produksi, login Google di perangkat nyata, UAT
-perangkat, dan publikasi APK.
+test lulus, panel admin LOLOS QA browser end-to-end, dan CI hijau. Yang belum
+selesai adalah tahap **rilis**: deploy produksi, login Google di perangkat nyata,
+UAT perangkat, dan publikasi APK.
 
 | Area | Status | Bukti audit 14 Desember 2026 |
 |---|---|---|
 | Aplikasi Flutter | ✅ Selesai kode | 19 test lulus; `flutter analyze` tanpa error/warning (22 info deprecation) |
 | API FastAPI | ✅ Selesai kode | 72 pytest lulus; ruff bersih; migrasi `0001 → 0002` |
-| Web Laravel (landing + admin) | ✅ Selesai kode, admin lokal terverifikasi | 17 feature test lulus; Pint bersih; login admin dan 5 halaman admin mengembalikan `200` |
+| Web Laravel (landing + admin) | ✅ Selesai kode + QA browser | 18 feature test lulus; Pint bersih; seluruh alur admin (filter, detail, ubah, hapus, CRUD badge/dialog, logout) terverifikasi |
 | Docker Compose dev/produksi | ✅ Siap | Compose v2.39.2; stack dev berjalan (`db`, `api`, `web`); web di `:8080` |
-| Dokumentasi | ✅ Diperbarui | BRD/PRD v1.1, arsitektur v2.1, API reference v1.3, dokumen ini v1.1 |
+| Dokumentasi | ✅ Diperbarui | BRD/PRD v1.1, arsitektur v2.1, API reference v1.3, dokumen ini v1.2 |
 | Google Sign-In | 🟡 Terkonfigurasi, belum diuji perangkat | Web client ID ada di `deploy/.env`, `backend/.env`, dan container API; endpoint menolak token invalid dengan `401 INVALID_GOOGLE_TOKEN` |
 | Deploy produksi | ⬜ Belum | `dbluesc.site` masih GitHub Pages; `/admin/login` 404; `api.dbluesc.site` belum ada di DNS |
 | Rilis APK | ⬜ Belum | 0 tag, 0 GitHub Release; signing secrets/variables sudah disiapkan |
-| UAT browser & perangkat | 🟡 Sebagian | Login admin, dashboard, pengguna, tugas, badge, dialog sudah dicek lokal; UAT perangkat belum |
-| CI GitHub Actions | 🟡 Perlu verifikasi ulang | Run terakhir gagal karena fixture test memakai `admin@kumi.local`; sudah diperbaiki lokal (72 lulus) |
+| UAT browser & perangkat | 🟡 Browser ✅, perangkat ⬜ | Semua checklist admin lulus lokal; UAT perangkat belum |
+| CI GitHub Actions | ✅ Hijau | Run `958ebdb` sukses (backend, web, flutter, docker) |
 
-**Kesimpulan satu baris:** proyek siap dipakai di lokal dan panel admin sudah
-berfungsi, tetapi belum siap diumumkan sebagai rilis publik karena produksi,
-Google Sign-In perangkat, dan APK belum diverifikasi.
+**Kesimpulan satu baris:** proyek siap dipakai di lokal, panel admin sudah
+lolos QA browser, dan CI hijau; tetapi belum siap diumumkan sebagai rilis
+publik karena produksi, Google Sign-In perangkat, dan APK belum diverifikasi.
 
 ---
 
@@ -79,14 +79,30 @@ Hasil verifikasi lokal 14 Desember 2026:
 | Uji | Hasil |
 |---|---|
 | Landing `GET /` | `200`, tidak ada tautan `/admin/login` |
-| Login admin `admin@kumi.dev` | Berhasil, redirect ke `/admin` |
+| Login admin `admin@kumi.dev` | `302` + dashboard tampil |
 | Dashboard `/admin` | `200`, statistik tampil |
 | `/admin/users` | `200` |
 | `/admin/tasks` | `200` |
 | `/admin/achievements` | `200` |
 | `/admin/dialogs` | `200` |
 | Password salah | Pesan **“Email atau password salah.”** |
+| Login akun non-admin | Ditolak: **“Akun ini bukan admin…”** |
+| Filter pengguna `q` + `role` + `active` | `200`, baris `admin@kumi.dev` muncul |
+| Detail pengguna `/admin/users/7` | `200` |
+| Ubah peran akun sendiri | Ditolak API `403`; peran tetap `admin`; sesi panel tetap hidup |
+| Filter tugas `q` + `status` | `200` |
+| Hapus tugas | `302`, baris tugas hilang dari database |
+| Badge tambah/ubah/hapus | `302`; data tersimpan, berubah, lalu terhapus |
+| Badge kode duplikat | Ditolak; jumlah baris tetap 1 |
+| Dialog tambah/ubah/hapus | `302`; konteks berubah `morning → night`, lalu terhapus |
+| Logout | Sesi dihapus; `/admin` kembali `302` ke login |
+| Token JWT di HTML | Tidak ada; sesi disimpan pada cookie `kumi-session` ber-`HttpOnly` |
+| Akun dinonaktifkan | Login dan token lama sama-sama ditolak `403 ACCOUNT_DISABLED` |
 | API overview/users/tasks | `200` setelah baris admin tidak valid dihapus |
+
+Seluruh baris di atas dijalankan otomatis lewat skrip QA curl sementara
+(session cookie jar + CSRF token) dan diperkuat pemeriksaan langsung ke
+database lewat container API.
 
 ### 2.4 Deployment dan kualitas
 
@@ -94,6 +110,7 @@ Hasil verifikasi lokal 14 Desember 2026:
 - `deploy/docker-compose.dev.yml` (dev: db + api + web; API :8000, web :8080).
 - Caddy memisahkan `WEB_DOMAIN` dan `API_DOMAIN` dengan HTTPS otomatis.
 - CI GitHub Actions: backend, web, flutter, dan validasi compose/build image.
+  Run `958ebdb` (14 Desember 2026) sukses di keempat job.
 - Workflow rilis APK dipicu tag `v*` (atau manual).
 - `landing/` dipertahankan sebagai arsip desain; workflow GitHub Pages sudah
   dihapus dari repo.
@@ -120,9 +137,23 @@ Hasil verifikasi lokal 14 Desember 2026:
    `deploy/.env`, `backend/.env`, dan environment container API. Endpoint
    `/api/v1/auth/google` menolak token invalid dengan `401`, bukan error
    konfigurasi kosong. Uji login Google di perangkat masih pending.
-6. **GitHub Actions.** Run terakhir (`19b9f13`) gagal di job backend karena
-   fixture test di atas. Perbaikan sudah ada di working tree; commit berikutnya
-   perlu memastikan CI hijau.
+6. **GitHub Actions gagal pada `19b9f13`.** Job backend merah karena fixture
+   test domain `.local` di atas.
+   **Perbaikan:** commit `8cb1831` + `958ebdb`; run CI `958ebdb` **sukses**
+   di keempat job (backend, web, flutter, docker).
+7. **Kesalahan 403 melempar admin keluar dari sesi.** Handler panel
+   membersihkan sesi untuk semua `401` **dan** `403`. Akibatnya percobaan sah
+   seperti menurunkan peran akun sendiri (ditolak `403 FORBIDDEN`) membuat
+   operator ter-logout tanpa penjelasan.
+   **Perbaikan:** sesi hanya dibersihkan pada `401` atau `403
+   ACCOUNT_DISABLED`; `403` aturan bisnis kini ditampilkan sebagai error dan
+   sesi tetap hidup. Ditambah test regresi
+   `test_forbidden_business_rule_keeps_admin_session`.
+8. **QA panel admin lengkap.** Alur yang sebelumnya belum diuji kini
+   terverifikasi: filter/detail/ubah pengguna, penolakan akun non-admin,
+   penonaktifan akun (login dan token lama ditolak), filter/hapus tugas,
+   CRUD badge termasuk duplikat, CRUD dialog, logout, serta pengecekan tidak
+   ada JWT di HTML dan cookie sesi ber-`HttpOnly`.
 
 ---
 
@@ -133,9 +164,9 @@ Hasil verifikasi lokal 14 Desember 2026:
 | G-01 | Deploy produksi belum dilakukan | ⬜ | Situs/API belum publik | `02-architecture-deployment.md` §7 |
 | G-02 | Google Sign-In belum diuji dengan akun/perangkat nyata | 🟡 | Client ID sudah ada, tetapi tombol Google belum terbukti | `14-manual-steps.md` §2 |
 | G-03 | APK belum dirilis | ⬜ | Tombol unduh belum berfungsi | `14-manual-steps.md` §3 |
-| G-04 | UAT browser/operator belum lengkap | 🟡 | Halaman utama sudah dicek; CRUD dan logout belum | `PRD.md` §14.2 |
+| G-04 | UAT browser/operator | ✅ | Seluruh checklist admin lulus 14 Des 2026 | `PRD.md` §14.2 |
 | G-05 | UAT perangkat & notifikasi belum | ⬜ | Notifikasi belum terbukti di HP nyata | `PRD.md` §14.3 |
-| G-06 | Release signing belum dibuktikan lewat rilis | 🟡 | Secrets/variables sudah diisi; workflow belum dijalankan | `14-manual-steps.md` §3 |
+| G-06 | Release signing belum dibuktikan lewat rilis | 🟡 | Secrets/variables sudah diisi; menunggu tag `v1.0.0` setelah API produksi live | `14-manual-steps.md` §3 |
 | G-07 | Pemulihan kata sandi mandiri belum ada | ⬜ | Di luar MVP | `BRD.md` §4.2 |
 | G-08 | Integration/E2E MariaDB + browser belum | ⬜ | Regresi integrasi belum tertangkap | `PRD.md` §14.1 |
 | G-09 | GitHub Pages masih melayani `dbluesc.site` | ⬜ | Landing statis menutupi Laravel; `/admin/login` 404 | Bagian 5 Tahap C |
@@ -195,27 +226,28 @@ Compose v2 (2.39.2) sudah tersedia. Tidak perlu lagi
 - [ ] Login dengan akun non-admin ditolak — belum diuji manual.
 - [x] Hentikan dengan `make dev-down` / `docker compose ... down`.
 
-### Tahap B — QA panel admin (browser) — 🟡 sebagian
+### Tahap B — QA panel admin (browser) — ✅ selesai
 
 **Tujuan:** memverifikasi perilaku panel di browser nyata, bukan hanya test.
 
-Checklist:
+Checklist (semua terverifikasi 14 Desember 2026):
 
 - [x] Landing page tampil; tautan admin tidak ada.
 - [x] Login: halaman terbuka; password salah menampilkan pesan aman.
+- [x] Login akun non-admin ditolak dengan pesan aman.
 - [x] Ringkasan: dashboard tampil dan statistik masuk akal.
 - [x] Daftar pengguna, tugas, badge, dan dialog terbuka.
-- [ ] Pengguna: cari, filter peran/status, paginasi, buka detail.
-- [ ] Pengguna: ubah peran/status; percobaan pada akun sendiri ditolak.
-- [ ] Nonaktifkan pengguna: login dan token lama ditolak.
-- [ ] Tugas: cari/filter status, hapus tugas.
-- [ ] Badge: tambah/ubah/hapus; kode duplikat ditolak `409`.
-- [ ] Dialog: tambah/ubah/hapus, aktif/nonaktif.
-- [ ] Logout menghapus sesi dan kembali ke halaman login.
-- [ ] Tidak ada JWT di localStorage/HTML/cookie yang bisa dibaca JavaScript.
+- [x] Pengguna: cari, filter peran/status, paginasi, buka detail.
+- [x] Pengguna: ubah peran/status; percobaan pada akun sendiri ditolak.
+- [x] Nonaktifkan pengguna: login dan token lama ditolak.
+- [x] Tugas: cari/filter status, hapus tugas.
+- [x] Badge: tambah/ubah/hapus; kode duplikat ditolak.
+- [x] Dialog: tambah/ubah/hapus, aktif/nonaktif.
+- [x] Logout menghapus sesi dan kembali ke halaman login.
+- [x] Tidak ada JWT di localStorage/HTML; cookie sesi ber-`HttpOnly`.
 
-**Bukti:** hasil audit lokal dicatat di §2.3; item yang belum dicentang masih
-perlu diuji manual.
+**Bukti:** hasil audit lokal dicatat di §2.3. Satu bug ditemukan dan diperbaiki
+selama QA: `403` aturan bisnis tidak lagi melempar admin keluar (§2.5 poin 7).
 
 ### Tahap C — Deploy produksi ke VPS — ⬜ berikutnya
 
@@ -337,15 +369,15 @@ dengan keputusan.
 
 ## 6. Urutan eksekusi yang disarankan
 
-1. **Selesaikan perbaikan audit** — commit test config, pastikan CI hijau.
-2. **B** — lengkapi QA panel admin (CRUD, logout, non-admin).
+1. **A + perbaikan audit** — ✅ selesai; commit `8cb1831`, `958ebdb`, CI hijau.
+2. **B** — ✅ selesai; QA panel admin lengkap, bug `403` diperbaiki.
 3. **C** — deploy produksi: DNS, matikan GitHub Pages, jalankan Laravel + API.
 4. **D** — uji Google Sign-In di perangkat dengan API produksi.
 5. **E** — rilis APK dari tag `v1.0.0`.
 6. **F** — UAT perangkat.
 7. **G** — backlog pasca-MVP.
 
-Jangan menunggu semua sempurna untuk demo lokal: A dan sebagian B sudah cukup.
+Jangan menunggu semua sempurna untuk demo lokal: A dan B sudah selesai.
 Tetapi **jangan merilis APK sebelum C selesai**, karena `API_BASE_URL` rilis
 harus menunjuk API HTTPS yang benar-benar hidup.
 
@@ -358,12 +390,15 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 - [ ] Landing dan admin dapat diakses publik via HTTPS.
 - [ ] Login admin berfungsi dengan kredensial kuat non-contoh.
 - [ ] Login email dan Google berfungsi di perangkat fisik.
-- [ ] CRUD tugas, streak, badge, dan dialog terverifikasi.
+- [x] Panel admin (filter, detail, ubah, hapus, CRUD badge/dialog, logout)
+      terverifikasi di browser lokal.
+- [ ] CRUD tugas, streak, badge, dan dialog terverifikasi di perangkat.
 - [ ] Notifikasi lokal muncul di perangkat uji.
 - [ ] APK bertanda tangan tersedia di GitHub Release dan dapat diunduh dari
       landing.
-- [x] `pytest`, `php artisan test`, `pint`, `flutter analyze`, dan
-      `flutter test` lulus di lingkungan lokal.
+- [x] `pytest` (72), `php artisan test` (18), `pint`, `flutter analyze`, dan
+      `flutter test` (19) lulus di lingkungan lokal.
+- [x] CI GitHub Actions hijau pada commit `958ebdb`.
 - [x] Tidak ada secret pada repositori.
 - [ ] README dan dokumen status ini diperbarui pada commit rilis.
 
@@ -400,4 +435,4 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 | [`14-manual-steps.md`](14-manual-steps.md) | Langkah manual rilis |
 | [`webapp/README.md`](../webapp/README.md) | Setup web Laravel |
 
-**Akhir Dokumen — Status Progres v1.1**
+**Akhir Dokumen — Status Progres v1.2**

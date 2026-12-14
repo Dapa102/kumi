@@ -6,7 +6,7 @@ from app.config import Settings
 def _settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
         "jwt_secret": "x" * 32,
-        "admin_email": "admin@kumi.local",
+        "admin_email": "admin@kumi.dev",
         "admin_password": "password",
     }
     values.update(overrides)
@@ -33,3 +33,8 @@ def test_production_accepts_twelve_character_password() -> None:
     settings = _settings(debug=False, admin_password="password1234")
 
     assert settings.admin_password == "password1234"
+
+
+def test_special_use_admin_email_rejected() -> None:
+    with pytest.raises(ValueError, match="ADMIN_EMAIL bukan alamat email"):
+        _settings(admin_email="admin@kumi.local")

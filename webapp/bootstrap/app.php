@@ -34,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->withErrors(['email' => $exception->getMessage()]);
             }
 
-            if (in_array($exception->getStatus(), [401, 403], true)) {
+            if ($exception->getStatus() === 401 || $exception->getErrorCode() === 'ACCOUNT_DISABLED') {
                 $request->session()->forget(['admin_token', 'admin_user']);
 
                 return redirect()

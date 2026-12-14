@@ -113,6 +113,28 @@ class AdminPanelTest extends TestCase
             && $request->data() === ['is_active' => false]);
     }
 
+    public function test_forbidden_business_rule_keeps_admin_session(): void
+    {
+        Http::fake([
+            '*/api/v1/admin/users/2' => Http::response([
+                'detail' => [
+                    'code' => 'FORBIDDEN',
+                    'message' => 'Tidak dapat menurunkan atau menonaktifkan akun sendiri.',
+                ],
+            ], 403),
+        ]);
+
+        $response = $this->from('/admin/users')
+            ->withSession($this->adminSession())
+            ->patch('/admin/users/2', ['role' => 'user']);
+
+        $response->assertRedirect('/admin/users');
+        $response->assertSessionHasErrors([
+            'api' => 'Tidak dapat menurunkan atau menonaktifkan akun sendiri.',
+        ]);
+        $response->assertSessionHas('admin_token', 'jwt-token');
+    }
+
     public function test_task_list_and_delete(): void
     {
         Http::fake([

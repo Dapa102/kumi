@@ -2,10 +2,10 @@
 
 | Atribut | Keterangan |
 |---|---|
-| **Versi** | 1.2 |
-| **Tanggal** | 14 Desember 2026 |
-| **Audit terakhir** | 14 Desember 2026 |
-| **Status proyek** | MVP selesai secara kode; admin lokal + QA browser terverifikasi; CI hijau; deploy produksi dan rilis APK belum |
+| **Versi** | 1.3 |
+| **Tanggal** | 31 Desember 2026 |
+| **Audit terakhir** | 31 Desember 2026 (publik & test lokal) |
+| **Status proyek** | MVP selesai secara kode dan 135 test lulus; panel admin lulus QA browser 14 Des; deploy produksi, rilis APK, dan UAT perangkat belum |
 | **Dokumen terkait** | [`BRD.md`](BRD.md), [`PRD.md`](PRD.md), [`02-architecture-deployment.md`](02-architecture-deployment.md), [`12-sprint-log.md`](12-sprint-log.md), [`14-manual-steps.md`](14-manual-steps.md) |
 
 Dokumen ini menjadi acuan tunggal untuk menjawab: **sudah sampai mana proyek ini,
@@ -15,27 +15,29 @@ apa yang masih kurang, dan apa langkah berikutnya secara berurutan.**
 
 ## 1. Ringkasan status
 
-Kumi sudah berada pada tahap **kode MVP lengkap + web admin**, dengan automated
-test lulus, panel admin LOLOS QA browser end-to-end, dan CI hijau. Yang belum
-selesai adalah tahap **rilis**: deploy produksi, login Google di perangkat nyata,
-UAT perangkat, dan publikasi APK.
+Kumi sudah berada pada tahap **kode MVP lengkap + web admin**, dengan 135
+automated test lulus, panel admin LOLOS QA browser end-to-end (14 Desember),
+dan CI hijau. Audit publik 31 Desember 2026 memastikan tahap **rilis** belum
+dimulai: `dbluesc.site` masih GitHub Pages, `/admin/login` 404,
+`api.dbluesc.site` belum ada di DNS, dan belum ada tag/Release sehingga tombol
+APK belum bisa mengunduh apa pun.
 
-| Area | Status | Bukti audit 14 Desember 2026 |
+| Area | Status | Bukti audit 31 Desember 2026 |
 |---|---|---|
-| Aplikasi Flutter | ✅ Selesai kode | 37 test lulus (repository REST, auth, widget); `flutter analyze` tanpa error/warning (22 info deprecation) |
-| API FastAPI | ✅ Selesai kode | 72 pytest lulus; ruff bersih; migrasi `0001 → 0002` |
-| Web Laravel (landing + admin) | ✅ Selesai kode + QA browser | 26 feature test lulus; Pint bersih; seluruh alur admin (filter, detail, ubah, hapus, CRUD badge/dialog, logout, error API) terverifikasi |
-| Docker Compose dev/produksi | ✅ Siap | Compose v2.39.2; stack dev berjalan (`db`, `api`, `web`); web di `:8080` |
-| Dokumentasi | ✅ Diperbarui | BRD/PRD v1.1, arsitektur v2.1, API reference v1.3, dokumen ini v1.2 |
+| Aplikasi Flutter | ✅ Selesai kode | 37 test lulus (dijalankan ulang 31 Des; repository REST, auth, widget); `flutter analyze` tanpa error/warning (22 info deprecation) |
+| API FastAPI | ✅ Selesai kode | 72 pytest lulus (31 Des); ruff check dan format bersih; migrasi `0001 → 0002` |
+| Web Laravel (landing + admin) | ✅ Selesai kode + QA browser | 26 feature test lulus (31 Des); Pint bersih; QA browser 14 Des (19 pemeriksaan) belum diulang 31 Des karena Docker daemon tidak tersedia |
+| Docker Compose dev/produksi | ✅ Siap | Compose v2.39.2; stack dev terakhir berjalan 14 Des (`db`, `api`, `web`); daemon Docker tidak tersedia saat audit 31 Des |
+| Dokumentasi | ✅ Diperbarui | BRD/PRD v1.1, arsitektur v2.1, API reference v1.3, dokumen ini v1.3 |
 | Google Sign-In | 🟡 Terkonfigurasi, belum diuji perangkat | Web client ID ada di `deploy/.env`, `backend/.env`, dan container API; endpoint menolak token invalid dengan `401 INVALID_GOOGLE_TOKEN` |
-| Deploy produksi | ⬜ Belum | `dbluesc.site` masih GitHub Pages; `/admin/login` 404; `api.dbluesc.site` belum ada di DNS |
-| Rilis APK | ⬜ Belum | 0 tag, 0 GitHub Release; signing secrets/variables sudah disiapkan |
-| UAT browser & perangkat | 🟡 Browser ✅, perangkat ⬜ | Semua checklist admin lulus lokal; UAT perangkat belum |
-| CI GitHub Actions | ✅ Hijau | Run `4e173e2` sukses (backend, web, flutter, docker) |
+| Deploy produksi | ⬜ Belum | `dbluesc.site` masih GitHub Pages (`server: GitHub.com`); `/admin/login` 404; `api.dbluesc.site` belum ada di DNS |
+| Rilis APK | ⬜ Belum | 0 tag, 0 GitHub Release; `releases/latest` `302` ke daftar rilis kosong; tombol "Unduh APK" belum mengunduh APK |
+| UAT browser & perangkat | 🟡 Browser ✅, perangkat ⬜ | Semua checklist admin lulus lokal 14 Des; UAT perangkat belum |
+| CI GitHub Actions | ✅ Hijau | Run `7b8c7fd` sukses (backend, web, flutter, docker); tidak ada perubahan kode setelahnya |
 
-**Kesimpulan satu baris:** proyek siap dipakai di lokal, panel admin sudah
-lolos QA browser, dan CI hijau; tetapi belum siap diumumkan sebagai rilis
-publik karena produksi, Google Sign-In perangkat, dan APK belum diverifikasi.
+**Kesimpulan satu baris:** kode dan test sudah siap, tetapi situs publik belum
+menyajikan Laravel/admin, API publik belum hidup, dan belum ada APK yang bisa
+diunduh — proyek berada di batas antara **selesai kode** dan **mulai rilis**.
 
 ---
 
@@ -115,7 +117,8 @@ database lewat container API.
 - `deploy/docker-compose.dev.yml` (dev: db + api + web; API :8000, web :8080).
 - Caddy memisahkan `WEB_DOMAIN` dan `API_DOMAIN` dengan HTTPS otomatis.
 - CI GitHub Actions: backend, web, flutter, dan validasi compose/build image.
-  Run `958ebdb` (14 Desember 2026) sukses di keempat job.
+  Run terakhir `7b8c7fd` (14 Desember 2026, run `49230941528`) sukses di
+  keempat job; tidak ada perubahan kode setelahnya.
 - Workflow rilis APK dipicu tag `v*` (atau manual).
 - `landing/` dipertahankan sebagai arsip desain; workflow GitHub Pages sudah
   dihapus dari repo.
@@ -163,28 +166,91 @@ database lewat container API.
    Sebelumnya Flutter hanya punya 19 test (kebanyakan widget) dan Laravel 18
    feature test. Ditambahkan 18 test Flutter dan 8 test Laravel (rincian §2.6).
 
-### 2.6 Cakupan pengujian per 14 Desember 2026
+### 2.6 Cakupan pengujian per 31 Desember 2026
 
 | Suite | Jumlah | Cakupan utama |
 |---|---|---|
 | Backend `pytest` | 72 | Auth, tugas, profil, streak, badge, dialog, GraphQL, admin, config |
 | Laravel `php artisan test` | 26 | Login admin, landing, filter/paginasi, detail/ubah pengguna, hapus tugas, CRUD badge/dialog, konflik `409`, error `403`/`500`, token kedaluwarsa, `noindex` |
 | Flutter `flutter test` | 37 | Widget TaskCard/progress/badge, repository GraphQL, repository REST (filter, CRUD, gamifikasi, error), auth (token tersimpan/terhapus), pengaturan server |
-| Total | **135** | Semua lulus di lingkungan lokal |
+| Total | **135** | Semua lulus di lingkungan lokal, dijalankan ulang 31 Des 2026 |
 
 Perintah verifikasi:
 
 ```bash
 make test                 # backend + Laravel + Flutter
 cd backend && .venv/bin/ruff check app tests
+cd backend && .venv/bin/ruff format --check app tests
 cd webapp && ./vendor/bin/pint --test
 flutter analyze
 ```
 
-QA browser tambahan dijalankan terhadap stack Docker lokal (bukan mock):
-login admin, filter/detail/ubah pengguna, tolak akun non-admin, nonaktifkan
-akun, filter/hapus tugas, CRUD badge/dialog, logout, dan pengecekan cookie
-sesi — 19 pemeriksaan lulus.
+QA browser tambahan dijalankan terhadap stack Docker lokal (bukan mock) pada
+14 Desember 2026: login admin, filter/detail/ubah pengguna, tolak akun
+non-admin, nonaktifkan akun, filter/hapus tugas, CRUD badge/dialog, logout, dan
+pengecekan cookie sesi — 19 pemeriksaan lulus. Pada 31 Desember 2026 daemon
+Docker tidak tersedia di environment audit, sehingga QA browser tidak diulang;
+seluruh automated test tetap dijalankan dan lulus.
+
+### 2.7 Desain panel admin
+
+Panel admin memakai **Laravel Blade + controller + CSS custom**, bukan
+Filament. Alasannya, data dan aturan bisnis berada di FastAPI; panel hanya BFF
+yang memanggil `/api/v1/admin/**` dengan JWT sesi server. Filament terlalu
+terikat pada Eloquent dan akan menduplikasi model/aturan yang sudah ada.
+
+**Struktur halaman:**
+
+- **Login** (`/admin/login`): layout terbelah — panel kiri `auth-hero` berisi
+  identitas Kumi dan ringkasan fungsi admin, panel kanan `auth-card` berisi
+  form email/kata sandi. Tidak ada tautan dari landing page.
+- **Ringkasan** (`/admin`): 4 kartu statistik utama (total pengguna, pengguna
+  baru 7 hari, total tugas, tingkat penyelesaian), statistik ringkas (selesai
+  hari ini, akun admin, badge, dialog), serta daftar pengguna dan tugas terbaru.
+- **Pengguna** (`/admin/users`): pencarian nama/email, filter peran dan status
+  aktif, paginasi. Halaman detail (`/admin/users/{id}`) menampilkan profil,
+  statistik, tugas terbaru, dan form ubah peran/status.
+- **Tugas** (`/admin/tasks`): pencarian, filter status, daftar tugas beserta
+  pemilik, dan aksi hapus.
+- **Badge** (`/admin/achievements`): daftar, tambah, edit, hapus; field kode,
+  nama, deskripsi, ikon, tipe/nilai kriteria. Kode duplikat ditolak `409`.
+- **Dialog** (`/admin/dialogs`): daftar, tambah, edit, hapus; field konteks,
+  teks, dan status aktif.
+
+**Visual:** sidebar vertikal gelap (`#2c2925`), latar krem hangat
+(`--admin-surface: #f6f2ec`), aksen tanah liat (`--admin-primary: #c4754f`),
+kartu putih, dan warna solid tanpa gradasi. Navigasi sidebar: Ringkasan,
+Pengguna, Tugas, Badge, Dialog, tautan "Lihat situs", dan tombol keluar.
+Breakpoint responsif di 1080px (grid dua kolom), 860px (sidebar menjadi drawer
+dengan tombol menu, login satu kolom), dan 560px (grid satu kolom, form dan
+filter menumpuk).
+
+**Keamanan:** JWT hanya disimpan di sesi server, cookie `kumi-session`
+ber-`HttpOnly` (dan `Secure` di produksi), CSRF aktif, login di-throttle
+10 percobaan/menit, halaman `noindex, nofollow` dan `robots.txt` memblokir
+`/admin`. Akun non-admin dan akun nonaktif ditolak. Admin tidak dapat
+menurunkan/menonaktifkan akun sendiri, dan admin aktif terakhir dilindungi.
+Error aturan bisnis `403` ditampilkan tanpa menghapus sesi; hanya `401` atau
+`403 ACCOUNT_DISABLED` yang mengakhiri sesi.
+
+### 2.8 Audit publik 31 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| DNS `dbluesc.site` | `185.199.108–111.153` (GitHub Pages) |
+| `https://dbluesc.site/` | `200`, `server: GitHub.com`; landing statis memuat tautan "Unduh APK" ke `github.com/Dapa102/kumi/releases/latest` |
+| `https://dbluesc.site/admin/login` | `404` |
+| `https://dbluesc.site/robots.txt` | `404` |
+| DNS `api.dbluesc.site` | tidak resolve |
+| `https://api.dbluesc.site/health` | tidak terjangkau (`000`) |
+| GitHub Releases / tags | 0 rilis, 0 tag |
+| `releases/latest` | `302` ke `https://github.com/Dapa102/kumi/releases` (daftar kosong), jadi tombol APK belum mengunduh berkas |
+| GitHub Actions | CI `7b8c7fd` hijau; 135 test lokal lulus 31 Des |
+| Docker lokal | daemon tidak tersedia (`/var/run/docker.sock` tidak ada); QA browser tidak diulang |
+
+**Artinya:** tombol unduh di situs publik sudah tampil, tetapi belum ada APK
+yang bisa diunduh, dan domain publik masih dilayani GitHub Pages alih-alih
+Laravel produksi. Ini gap rilis, bukan gap fitur aplikasi.
 
 ---
 
@@ -194,13 +260,13 @@ sesi — 19 pemeriksaan lulus.
 |---|---|---|---|---|
 | G-01 | Deploy produksi belum dilakukan | ⬜ | Situs/API belum publik | `02-architecture-deployment.md` §7 |
 | G-02 | Google Sign-In belum diuji dengan akun/perangkat nyata | 🟡 | Client ID sudah ada, tetapi tombol Google belum terbukti | `14-manual-steps.md` §2 |
-| G-03 | APK belum dirilis | ⬜ | Tombol unduh belum berfungsi | `14-manual-steps.md` §3 |
+| G-03 | APK belum dirilis | ⬜ | 0 tag/Release; tombol unduh belum mengunduh APK | `14-manual-steps.md` §3 |
 | G-04 | UAT browser/operator | ✅ | Seluruh checklist admin lulus 14 Des 2026 | `PRD.md` §14.2 |
 | G-05 | UAT perangkat & notifikasi belum | ⬜ | Notifikasi belum terbukti di HP nyata | `PRD.md` §14.3 |
 | G-06 | Release signing belum dibuktikan lewat rilis | 🟡 | Secrets/variables sudah diisi; menunggu tag `v1.0.0` setelah API produksi live | `14-manual-steps.md` §3 |
 | G-07 | Pemulihan kata sandi mandiri belum ada | ⬜ | Di luar MVP | `BRD.md` §4.2 |
 | G-08 | Integration/E2E MariaDB + browser belum | ⬜ | Regresi integrasi belum tertangkap | `PRD.md` §14.1 |
-| G-09 | GitHub Pages masih melayani `dbluesc.site` | ⬜ | Landing statis menutupi Laravel; `/admin/login` 404 | Bagian 5 Tahap C |
+| G-09 | GitHub Pages masih melayani `dbluesc.site` | ⬜ | Landing statis menutupi Laravel; `/admin/login` 404 (terkonfirmasi 31 Des) | Bagian 5 Tahap C |
 
 ---
 
@@ -254,7 +320,8 @@ Compose v2 (2.39.2) sudah tersedia. Tidak perlu lagi
 - [x] `http://localhost:8080/admin/login` bisa dibuka dan login berhasil.
 - [x] Halaman ringkasan/pengguna/tugas/badge/dialog mengembalikan `200`.
 - [x] Password salah menampilkan pesan aman.
-- [ ] Login dengan akun non-admin ditolak — belum diuji manual.
+- [x] Login dengan akun non-admin ditolak — terverifikasi pada QA browser
+      Tahap B (14 Desember 2026).
 - [x] Hentikan dengan `make dev-down` / `docker compose ... down`.
 
 ### Tahap B — QA panel admin (browser) — ✅ selesai
@@ -284,11 +351,14 @@ selama QA: `403` aturan bisnis tidak lagi melempar admin keluar (§2.5 poin 7).
 
 **Tujuan:** situs dan API dapat diakses publik melalui HTTPS.
 
-**Kondisi saat audit:**
+**Kondisi saat audit 31 Desember 2026:**
 
-- `https://dbluesc.site/` masih dilayani **GitHub Pages** (`server: GitHub.com`).
+- `https://dbluesc.site/` masih dilayani **GitHub Pages**
+  (`server: GitHub.com`, IP `185.199.108–111.153`).
 - `https://dbluesc.site/admin/login` → `404`.
 - `api.dbluesc.site` belum ada di DNS; `/health` tidak terjangkau.
+- Belum ada tag/Release; tombol "Unduh APK" mengarah ke `releases/latest`
+  yang `302` ke daftar rilis kosong.
 - Artinya Laravel/FastAPI produksi belum menggantikan landing statis.
 
 Prasyarat:
@@ -402,11 +472,13 @@ dengan keputusan.
 
 1. **A + perbaikan audit** — ✅ selesai; commit `8cb1831`, `958ebdb`, CI hijau.
 2. **B** — ✅ selesai; QA panel admin lengkap, bug `403` diperbaiki.
-3. **C** — deploy produksi: DNS, matikan GitHub Pages, jalankan Laravel + API.
-4. **D** — uji Google Sign-In di perangkat dengan API produksi.
-5. **E** — rilis APK dari tag `v1.0.0`.
-6. **F** — UAT perangkat.
-7. **G** — backlog pasca-MVP.
+3. **Verifikasi test** — ✅ 135 test lulus 31 Des, ruff/Pint bersih, CI
+   `7b8c7fd` hijau; QA browser belum diulang karena Docker daemon mati.
+4. **C** — deploy produksi: DNS, matikan GitHub Pages, jalankan Laravel + API.
+5. **D** — uji Google Sign-In di perangkat dengan API produksi.
+6. **E** — rilis APK dari tag `v1.0.0`.
+7. **F** — UAT perangkat.
+8. **G** — backlog pasca-MVP.
 
 Jangan menunggu semua sempurna untuk demo lokal: A dan B sudah selesai.
 Tetapi **jangan merilis APK sebelum C selesai**, karena `API_BASE_URL` rilis
@@ -429,7 +501,7 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
       landing.
 - [x] `pytest` (72), `php artisan test` (26), `pint`, `flutter analyze`, dan
       `flutter test` (37) lulus di lingkungan lokal.
-- [x] CI GitHub Actions hijau pada commit `4e173e2`.
+- [x] CI GitHub Actions hijau pada commit `7b8c7fd` (run `49230941528`).
 - [x] Tidak ada secret pada repositori.
 - [ ] README dan dokumen status ini diperbarui pada commit rilis.
 
@@ -466,4 +538,4 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 | [`14-manual-steps.md`](14-manual-steps.md) | Langkah manual rilis |
 | [`webapp/README.md`](../webapp/README.md) | Setup web Laravel |
 
-**Akhir Dokumen — Status Progres v1.2**
+**Akhir Dokumen — Status Progres v1.3**

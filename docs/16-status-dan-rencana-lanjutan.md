@@ -6,7 +6,7 @@
 | **Tanggal** | 31 Desember 2026 |
 | **Audit terakhir** | 31 Desember 2026 (publik & test lokal) |
 | **Status proyek** | MVP selesai secara kode dan 135 test lulus; panel admin lulus QA browser 14 Des; deploy produksi, rilis APK, dan UAT perangkat belum |
-| **Dokumen terkait** | [`BRD.md`](BRD.md), [`PRD.md`](PRD.md), [`02-architecture-deployment.md`](02-architecture-deployment.md), [`12-sprint-log.md`](12-sprint-log.md), [`14-manual-steps.md`](14-manual-steps.md) |
+| **Dokumen terkait** | [`BRD.md`](BRD.md), [`PRD.md`](PRD.md), [`02-architecture-deployment.md`](02-architecture-deployment.md), [`12-sprint-log.md`](12-sprint-log.md), [`14-manual-steps.md`](14-manual-steps.md), [`17-hasil-audit-31-desember-2026.md`](17-hasil-audit-31-desember-2026.md) |
 
 Dokumen ini menjadi acuan tunggal untuk menjawab: **sudah sampai mana proyek ini,
 apa yang masih kurang, dan apa langkah berikutnya secara berurutan.**
@@ -536,6 +536,7 @@ Rilis dianggap selesai bila seluruh poin berikut terpenuhi:
 | [`12-sprint-log.md`](12-sprint-log.md) | Riwayat pekerjaan per sprint |
 | [`13-api-reference.md`](13-api-reference.md) | Referensi REST + GraphQL + admin |
 | [`14-manual-steps.md`](14-manual-steps.md) | Langkah manual rilis |
+| [`17-hasil-audit-31-desember-2026.md`](17-hasil-audit-31-desember-2026.md) | Snapshot lengkap hasil audit 31 Desember 2026 (test, situs publik, desain admin) |
 | [`webapp/README.md`](../webapp/README.md) | Setup web Laravel |
 
 **Akhir Dokumen — Status Progres v1.3**
